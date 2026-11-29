@@ -2661,6 +2661,16 @@ export type paths = {
          */
         post: operations['i___import-user-lists'];
     };
+    '/i/media-ranking': {
+        /**
+         * i/media-ranking
+         * @description Get the current user's image and video note ranking by engagement.
+         *
+         *     **Internal Endpoint**: This endpoint is an API for the misskey mainframe and is not intended for use by third parties.
+         *     **Credential required**: *Yes*
+         */
+        post: operations['i___media-ranking'];
+    };
     '/i/move': {
         /**
          * i/move
@@ -26638,6 +26648,93 @@ export interface operations {
             };
             /** @description Too many requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    'i___media-ranking': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    sinceDate?: number;
+                    untilDate?: number;
+                    /** @default false */
+                    excludeSensitive?: boolean;
+                    /** @default 10 */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        items: {
+                            /** Format: id */
+                            noteId: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            text: string | null;
+                            cw: string | null;
+                            /** @enum {string} */
+                            visibility: 'public' | 'home';
+                            score: number;
+                            reactionCount: number;
+                            renoteCount: number;
+                            repliesCount: number;
+                            clippedCount: number;
+                            file: components['schemas']['DriveFile'];
+                        }[];
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
                 headers: {
                     [name: string]: unknown;
                 };

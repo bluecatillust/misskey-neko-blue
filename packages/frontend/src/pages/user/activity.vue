@@ -6,6 +6,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div class="_spacer" style="--MI_SPACER-w: 700px;">
 	<div class="_gaps">
+		<MkFoldableSection v-if="isSelf" class="item">
+			<template #header><i class="ti ti-trophy"></i> {{ i18n.ts.mediaRanking }}</template>
+			<XMediaRanking :user="user"/>
+		</MkFoldableSection>
 		<MkFoldableSection class="item">
 			<template #header><i class="ti ti-activity"></i> Heatmap</template>
 			<MkHeatmap :user="user" :src="'notes'"/>
@@ -27,15 +31,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue';
 import * as Misskey from 'misskey-js';
+import XMediaRanking from './activity.media-ranking.vue';
 import XPv from './activity.pv.vue';
 import XNotes from './activity.notes.vue';
 import XFollowing from './activity.following.vue';
 import MkFoldableSection from '@/components/MkFoldableSection.vue';
 import MkHeatmap from '@/components/MkHeatmap.vue';
+import { $i } from '@/i.js';
+import { i18n } from '@/i18n.js';
 
 const props = defineProps<{
 	user: Misskey.entities.User;
 }>();
 
+const isSelf = computed(() => $i != null && $i.id === props.user.id);
 </script>

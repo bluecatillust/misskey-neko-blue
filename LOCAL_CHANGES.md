@@ -523,6 +523,60 @@ original VPS-applied patch SHA-256
 `e2f94bdade14007caeff539cdd1ad0515e30aa4c959ccf01b9f74ffebb133d51`). Local
 `git diff --check`, SPDX check (2,509 files) and helper assertions also pass.
 
+### Show a personal media post ranking on the Activity tab and draft a post
+
+Files:
+
+- `packages/backend/src/server/api/endpoints/i/media-ranking.ts`
+- `packages/backend/src/server/api/endpoint-list.ts`
+- `packages/backend/test/unit/server/api/endpoints/i/media-ranking.ts`
+- `packages/frontend/src/pages/user/activity.vue`
+- `packages/frontend/src/pages/user/activity.media-ranking.vue`
+- `packages/frontend/src/utility/media-ranking.ts`
+- `packages/frontend/test/unit/media-ranking.test.ts`
+- `locales/ja-JP.yml`
+- `packages/i18n/src/autogen/locale.ts`
+- `packages/misskey-js/src/autogen/`
+- `packages/misskey-js/etc/misskey-js.api.md`
+
+Signed-in users see a self-only "Media post ranking" (`メディア投稿ランキング`)
+section at the top of their own profile Activity tab (above Heatmap).
+
+- Backend (`i/media-ranking`): A private, credential-required (`secure: true`)
+  endpoint queries the signed-in user's own `public` and `home` notes within the
+  requested `sinceDate` / `untilDate` window, excluding replies, renotes
+  (including quote renotes), channel posts, notes without surviving `image/*` or
+  `video/*` Drive files, and notes with a score of 0. Images and videos are
+  ranked together by `total reactions + renoteCount + repliesCount + clippedCount`
+  (excluding private favorites), breaking ties by newest note (`note.id DESC`).
+  Sensitive media and CW notes are included by default and can be excluded via
+  `excludeSensitive: true`. Each ranked item returns the first surviving image
+  or video Drive file attached to the note. No database migration or new
+  dependency is required.
+- Frontend: Users can choose from period presets (last 7 days, last 30 days,
+  this month, last month, this year, all time) or a custom start/end date range,
+  and toggle sensitive/CW exclusion. The top 10 notes are listed with rank,
+  thumbnail, total engagement score and breakdown, timestamp, link to the
+  original note, and individual selection checkboxes, plus `TOP4` (default) and
+  `TOP10` quick-select presets. Clicking the share button opens the post
+  composer (`os.post`) pre-filled with the title and period label only (no URLs
+  or note excerpts) together with the selected Drive files in rank order
+  (deduplicated and reusing existing Drive files without re-uploading).
+
+Validation: PASS on the VPS (`2026.11.1-neko.blue`, Node.js 26.13.1, pnpm
+12.20.0) for `i18n` and `misskey-js` builds, changed-file ESLint, backend and
+frontend type checks (`tsc` and `vue-tsc`), frontend unit tests
+(`media-ranking.test.ts`, 6/6 passed), backend unit tests
+(`media-ranking.ts`), full `pnpm build`, service restart, `/api/meta` and
+unauthenticated `/api/i/media-ranking` (`ACCESS_DENIED`) checks, and live
+production browser verification (synced patch SHA-256
+`6c132d2e06b20469f1d0fc23b3bc3bf0b884a528436e35fae2d3b1cb92322582`; initial
+VPS-applied patch SHA-256
+`f79cc8573344ba2c6354530755ec93ff9fcb2506ed63adfa4660839719378e48`, followed by
+the two TypeScript type fixes applied before the passing checks and build).
+Local `git diff --check`, SPDX check (2,514 files) and helper assertions also
+pass.
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.11.1.

@@ -3135,6 +3135,94 @@ export interface Locale extends ILocale {
      */
     "reactionRankingShareItem": ParameterizedString<"rank" | "reaction" | "count">;
     /**
+     * メディア投稿ランキング
+     */
+    "mediaRanking": string;
+    /**
+     * 集計期間
+     */
+    "mediaRankingPeriod": string;
+    /**
+     * 過去7日
+     */
+    "mediaRankingPeriod7Days": string;
+    /**
+     * 過去30日
+     */
+    "mediaRankingPeriod30Days": string;
+    /**
+     * 今月
+     */
+    "mediaRankingPeriodThisMonth": string;
+    /**
+     * 先月
+     */
+    "mediaRankingPeriodLastMonth": string;
+    /**
+     * 今年
+     */
+    "mediaRankingPeriodThisYear": string;
+    /**
+     * 全期間
+     */
+    "mediaRankingPeriodAll": string;
+    /**
+     * 期間指定
+     */
+    "mediaRankingPeriodCustom": string;
+    /**
+     * 開始日
+     */
+    "mediaRankingStartDate": string;
+    /**
+     * 終了日
+     */
+    "mediaRankingEndDate": string;
+    /**
+     * センシティブ添付・CW付きを除外する
+     */
+    "mediaRankingExcludeSensitive": string;
+    /**
+     * TOP4
+     */
+    "mediaRankingPresetTop4": string;
+    /**
+     * TOP10
+     */
+    "mediaRankingPresetTop10": string;
+    /**
+     * {count}件選択中
+     */
+    "mediaRankingSelectedCount": ParameterizedString<"count">;
+    /**
+     * ランキングを起票
+     */
+    "mediaRankingShare": string;
+    /**
+     * 対象となるメディア投稿がありません
+     */
+    "mediaRankingEmpty": string;
+    /**
+     * 開始日は終了日以前の日付を指定してください
+     */
+    "mediaRankingInvalidRange": string;
+    /**
+     * {count} 反応
+     */
+    "mediaRankingScore": ParameterizedString<"count">;
+    /**
+     * リアクション {reactions} / RN {renotes} / 返信 {replies} / クリップ {clips}
+     */
+    "mediaRankingScoreBreakdown": ParameterizedString<"reactions" | "renotes" | "replies" | "clips">;
+    /**
+     * 元ノートを開く
+     */
+    "mediaRankingOpenNote": string;
+    /**
+     * メディア投稿ランキング！（{period}）
+     */
+    "mediaRankingShareTitle": ParameterizedString<"period">;
+    /**
      * アンケートに投票した数
      */
     "pollVotesCount": string;

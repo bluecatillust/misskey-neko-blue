@@ -1990,6 +1990,8 @@ declare namespace entities {
         IImportFollowingRequest,
         IImportMutingRequest,
         IImportUserListsRequest,
+        IMediaRankingRequest,
+        IMediaRankingResponse,
         IMoveRequest,
         IMoveResponse,
         INotificationsRequest,
@@ -2683,6 +2685,12 @@ type IImportMutingRequest = operations['i___import-muting']['requestBody']['cont
 
 // @public (undocumented)
 type IImportUserListsRequest = operations['i___import-user-lists']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type IMediaRankingRequest = operations['i___media-ranking']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type IMediaRankingResponse = operations['i___media-ranking']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type IMoveRequest = operations['i___move']['requestBody']['content']['application/json'];
