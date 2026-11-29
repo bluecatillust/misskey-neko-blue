@@ -143,6 +143,8 @@ export type SigninFlowRequest = {
 	username: string;
 	password?: string;
 	token?: string;
+	emailOtp?: string;
+	inactiveChallengeId?: string;
 	credential?: AuthenticationResponseJSON;
 	'hcaptcha-response'?: string | null;
 	'g-recaptcha-response'?: string | null;
@@ -158,6 +160,12 @@ export type SigninFlowResponse = {
 } | {
 	finished: false;
 	next: 'captcha' | 'password' | 'totp';
+} | {
+	finished: false;
+	next: 'emailOtp';
+	challengeId: string;
+	maskedEmail: string;
+	expiresInMinutes: number;
 } | {
 	finished: false;
 	next: 'passkey';

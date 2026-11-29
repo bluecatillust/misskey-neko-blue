@@ -88,6 +88,15 @@ export type paths = {
          */
         post: operations['admin___accounts___find-by-email'];
     };
+    '/admin/accounts/set-inactive-login-bypass': {
+        /**
+         * admin/accounts/set-inactive-login-bypass
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *write:admin:account*
+         */
+        post: operations['admin___accounts___set-inactive-login-bypass'];
+    };
     '/admin/ad/create': {
         /**
          * admin/ad/create
@@ -6409,6 +6418,76 @@ export interface operations {
             };
         };
     };
+    'admin___accounts___set-inactive-login-bypass': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    /** Format: misskey:id */
+                    userId: string;
+                    bypass: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        /** Format: date-time */
+                        bypassExpiresAt: string | null;
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
     admin___ad___create: {
         requestBody: {
             content: {
@@ -12043,6 +12122,18 @@ export interface operations {
                         isSuspended: boolean;
                         isHibernated: boolean;
                         lastActiveDate: string | null;
+                        inactiveLoginProtection: {
+                            enabled: boolean;
+                            inactivityDays: number;
+                            /** @enum {string} */
+                            state: 'disabled' | 'exempt' | 'active' | 'inactive' | 'bypassed';
+                            /** @enum {string|null} */
+                            exemptReason: 'disabled' | 'remote' | 'suspended' | 'deleted' | 'bot' | 'moderator' | 'mfa' | null;
+                            /** Format: date-time */
+                            effectiveLastActiveDate: string | null;
+                            /** Format: date-time */
+                            bypassExpiresAt: string | null;
+                        };
                         moderationNote: string;
                         signins: components['schemas']['Signin'][];
                         policies: components['schemas']['RolePolicies'];

@@ -14,6 +14,7 @@ import { SigninEntityService } from '@/core/entities/SigninEntityService.js';
 import { bindThis } from '@/decorators.js';
 import { EmailService } from '@/core/EmailService.js';
 import { NotificationService } from '@/core/NotificationService.js';
+import { InactiveLoginProtectionService } from '@/core/InactiveLoginProtectionService.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 
 @Injectable()
@@ -30,12 +31,17 @@ export class SigninService {
 		private notificationService: NotificationService,
 		private idService: IdService,
 		private globalEventService: GlobalEventService,
+		private inactiveLoginProtectionService: InactiveLoginProtectionService,
 	) {
 	}
 
 	@bindThis
 	public signin(request: FastifyRequest, reply: FastifyReply, user: MiLocalUser) {
 		setImmediate(async () => {
+			if (this.inactiveLoginProtectionService.isEnabled()) {
+				await this.inactiveLoginProtectionService.markUserActive(user.id).catch(() => {});
+			}
+
 			this.notificationService.createNotification(user.id, 'login', {});
 
 			const record = await this.signinsRepository.insertOne({

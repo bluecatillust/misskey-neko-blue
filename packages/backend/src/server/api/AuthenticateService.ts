@@ -11,6 +11,7 @@ import type { MiAccessToken } from '@/models/AccessToken.js';
 import { MemoryKVCache } from '@/misc/cache.js';
 import type { MiApp } from '@/models/App.js';
 import { CacheService } from '@/core/CacheService.js';
+import { InactiveLoginProtectionService } from '@/core/InactiveLoginProtectionService.js';
 import { isNativeUserToken } from '@/misc/token.js';
 import { bindThis } from '@/decorators.js';
 
@@ -36,6 +37,7 @@ export class AuthenticateService implements OnApplicationShutdown {
 		private appsRepository: AppsRepository,
 
 		private cacheService: CacheService,
+		private inactiveLoginProtectionService: InactiveLoginProtectionService,
 	) {
 		this.appCache = new MemoryKVCache<MiApp>(1000 * 60 * 60 * 24 * 7); // 1w
 	}
@@ -52,6 +54,12 @@ export class AuthenticateService implements OnApplicationShutdown {
 
 			if (user == null) {
 				throw new AuthenticationError('user not found');
+			}
+
+			const { revoked } = await this.inactiveLoginProtectionService.handleNativeTokenAuth(user);
+			if (revoked) {
+				this.cacheService.localUserByNativeTokenCache.delete(token);
+				throw new AuthenticationError('session expired due to inactivity');
 			}
 
 			return [user, null];

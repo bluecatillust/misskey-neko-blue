@@ -11901,6 +11901,14 @@ export interface Locale extends ILocale {
          * プロキシアカウントの説明を更新
          */
         "updateProxyAccountDescription": string;
+        /**
+         * 休眠ログイン保護を一時解除
+         */
+        "bypassInactiveLoginLock": string;
+        /**
+         * 休眠ログイン保護の一時解除を取り消し
+         */
+        "revokeInactiveLoginLockBypass": string;
     };
     "_fileViewer": {
         /**
@@ -13662,5 +13670,127 @@ export interface Locale extends ILocale {
          * MFM
          */
         "mfm": string;
+    };
+    "_inactiveLoginProtection": {
+        /**
+         * ログイン確認コード
+         */
+        "title": string;
+        /**
+         * 長期間ご利用がなかったため、登録メールアドレス（{email}）へ6桁の確認コードを送信しました。
+         */
+        "description": ParameterizedString<"email">;
+        /**
+         * コードの有効期限は{minutes}分間です。
+         */
+        "expiresCaption": ParameterizedString<"minutes">;
+        /**
+         * 確認コード（6桁）
+         */
+        "codeLabel": string;
+        /**
+         * パスワード入力に戻る
+         */
+        "backToPassword": string;
+        /**
+         * 長期間ご利用がなかったためアカウント保護ロック中です。認証済みメールアドレスが登録されていないため、管理者へお問い合わせください。
+         */
+        "emailUnverified": string;
+        /**
+         * 確認コードが正しくありません。メールに記載された6桁のコードを確認してください。
+         */
+        "invalidCode": string;
+        /**
+         * 確認コードの入力失敗回数が上限に達しました。最初からログインをやり直してください。
+         */
+        "tooManyAttempts": string;
+        /**
+         * 確認コードの有効期限が切れているか無効です。最初からログインをやり直してください。
+         */
+        "expiredOrInvalid": string;
+        /**
+         * 確認コードの送信回数が上限に達したか、送信間隔が短すぎます。しばらく待ってから再度お試しください。
+         */
+        "otpRateLimited": string;
+        /**
+         * 確認コードのメール送信に失敗しました。しばらく待ってから再度お試しいただくか、管理者へお問い合わせください。
+         */
+        "emailSendFailed": string;
+        /**
+         * 休眠ログイン保護
+         */
+        "adminSectionTitle": string;
+        /**
+         * 実効最終利用日時
+         */
+        "effectiveLastActiveDate": string;
+        /**
+         * 保護状態
+         */
+        "statusLabel": string;
+        /**
+         * 無効（サーバー設定OFF）
+         */
+        "statusDisabled": string;
+        /**
+         * アクティブ（{days}日以内）
+         */
+        "statusActive": ParameterizedString<"days">;
+        /**
+         * 保護ロック中（{days}日超）
+         */
+        "statusInactive": ParameterizedString<"days">;
+        /**
+         * 一時解除中
+         */
+        "statusBypassed": string;
+        /**
+         * 対象外（{reason}）
+         */
+        "statusExempt": ParameterizedString<"reason">;
+        /**
+         * リモートユーザー
+         */
+        "exemptReasonRemote": string;
+        /**
+         * 凍結済み
+         */
+        "exemptReasonSuspended": string;
+        /**
+         * 削除済み
+         */
+        "exemptReasonDeleted": string;
+        /**
+         * Bot
+         */
+        "exemptReasonBot": string;
+        /**
+         * 管理者・モデレーター
+         */
+        "exemptReasonModerator": string;
+        /**
+         * 2FA / パスキー設定済み
+         */
+        "exemptReasonMfa": string;
+        /**
+         * 一時解除の有効期限
+         */
+        "bypassExpiresAt": string;
+        /**
+         * 休眠ロックを一時解除
+         */
+        "grantBypass": string;
+        /**
+         * このユーザーの休眠ログイン保護を一時解除しますか？解除後は有効期限内の1回のログインで確認コード入力をスキップできます。
+         */
+        "grantBypassConfirm": string;
+        /**
+         * 一時解除を取り消す
+         */
+        "revokeBypass": string;
+        /**
+         * このユーザーの休眠ログイン保護の一時解除を取り消しますか？
+         */
+        "revokeBypassConfirm": string;
     };
 }

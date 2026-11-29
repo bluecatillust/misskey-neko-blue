@@ -10,6 +10,7 @@ import { DI } from '@/di-symbols.js';
 import { RoleService } from '@/core/RoleService.js';
 import { RoleEntityService } from '@/core/entities/RoleEntityService.js';
 import { IdService } from '@/core/IdService.js';
+import { InactiveLoginProtectionService } from '@/core/InactiveLoginProtectionService.js';
 import { notificationRecieveConfig } from '@/models/json-schema/user.js';
 
 export const meta = {
@@ -134,6 +135,40 @@ export const meta = {
 				type: 'string',
 				optional: false, nullable: true,
 			},
+			inactiveLoginProtection: {
+				type: 'object',
+				optional: false, nullable: false,
+				properties: {
+					enabled: {
+						type: 'boolean',
+						optional: false, nullable: false,
+					},
+					inactivityDays: {
+						type: 'integer',
+						optional: false, nullable: false,
+					},
+					state: {
+						type: 'string',
+						enum: ['disabled', 'exempt', 'active', 'inactive', 'bypassed'],
+						optional: false, nullable: false,
+					},
+					exemptReason: {
+						type: 'string',
+						enum: ['disabled', 'remote', 'suspended', 'deleted', 'bot', 'moderator', 'mfa'],
+						optional: false, nullable: true,
+					},
+					effectiveLastActiveDate: {
+						type: 'string',
+						format: 'date-time',
+						optional: false, nullable: true,
+					},
+					bypassExpiresAt: {
+						type: 'string',
+						format: 'date-time',
+						optional: false, nullable: true,
+					},
+				},
+			},
 			moderationNote: {
 				type: 'string',
 				optional: false, nullable: false,
@@ -206,6 +241,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private roleService: RoleService,
 		private roleEntityService: RoleEntityService,
 		private idService: IdService,
+		private inactiveLoginProtectionService: InactiveLoginProtectionService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const [user, profile] = await Promise.all([
@@ -229,6 +265,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			const roleAssigns = await this.roleService.getUserAssigns(user.id);
 			const roles = await this.roleService.getUserRoles(user.id);
+			const inactiveStatus = await this.inactiveLoginProtectionService.evaluateUserStatus(user, profile);
 
 			return {
 				email: profile.email,
@@ -250,6 +287,14 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				isSuspended: user.isSuspended,
 				isHibernated: user.isHibernated,
 				lastActiveDate: user.lastActiveDate ? user.lastActiveDate.toISOString() : null,
+				inactiveLoginProtection: {
+					enabled: inactiveStatus.enabled,
+					inactivityDays: inactiveStatus.inactivityDays,
+					state: inactiveStatus.state,
+					exemptReason: inactiveStatus.exemptReason,
+					effectiveLastActiveDate: inactiveStatus.effectiveLastActiveDate ? inactiveStatus.effectiveLastActiveDate.toISOString() : null,
+					bypassExpiresAt: inactiveStatus.bypassExpiresAt ? inactiveStatus.bypassExpiresAt.toISOString() : null,
+				},
 				moderationNote: profile.moderationNote ?? '',
 				signins,
 				policies: await this.roleService.getUserPolicies(user.id),

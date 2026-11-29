@@ -46,6 +46,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@totpSubmitted="onTotpSubmitted"
 		/>
 
+		<!-- 3.5. 休眠アカウント保護メール確認コード -->
+		<XEmailOtp
+			v-else-if="page === 'emailOtp'"
+			key="emailOtp"
+			ref="emailOtpPageEl"
+
+			:maskedEmail="emailOtpMaskedEmail"
+			:expiresInMinutes="emailOtpExpiresInMinutes"
+
+			@submitted="onEmailOtpSubmitted"
+			@back="onEmailOtpBack"
+		/>
+
 		<!-- 4. パスキー -->
 		<XPasskey
 			v-else-if="page === 'passkey'"
@@ -79,6 +92,7 @@ import * as os from '@/os.js';
 import XInput from '@/components/MkSignin.input.vue';
 import XPassword from '@/components/MkSignin.password.vue';
 import XTotp from '@/components/MkSignin.totp.vue';
+import XEmailOtp from '@/components/MkSignin.email-otp.vue';
 import XPasskey from '@/components/MkSignin.passkey.vue';
 import { login } from '@/accounts.js';
 
@@ -98,14 +112,18 @@ const props = withDefaults(defineProps<{
 	initialUsername: undefined,
 });
 
-const page = ref<'input' | 'password' | 'totp' | 'passkey'>('input');
+const page = ref<'input' | 'password' | 'totp' | 'emailOtp' | 'passkey'>('input');
 const waiting = ref(false);
 
 const passwordPageEl = useTemplateRef('passwordPageEl');
+const emailOtpPageEl = useTemplateRef('emailOtpPageEl');
 const needCaptcha = ref(false);
 
 const userInfo = ref<null | Misskey.entities.UserDetailed>(null);
 const password = ref('');
+const emailOtpChallengeId = ref('');
+const emailOtpMaskedEmail = ref('');
+const emailOtpExpiresInMinutes = ref(10);
 
 //#region Passkey Passwordless
 const credentialRequest = shallowRef<PublicKeyCredentialRequestOptionsJSON | null>(null);
@@ -214,6 +232,31 @@ async function onTotpSubmitted(token: string) {
 	}
 }
 
+async function onEmailOtpSubmitted(code: string) {
+	waiting.value = true;
+
+	if (userInfo.value == null || !emailOtpChallengeId.value) {
+		onEmailOtpBack();
+		waiting.value = false;
+		return;
+	}
+
+	await tryLogin({
+		username: userInfo.value.username,
+		inactiveChallengeId: emailOtpChallengeId.value,
+		emailOtp: code,
+	});
+}
+
+function onEmailOtpBack(): void {
+	emailOtpChallengeId.value = '';
+	emailOtpMaskedEmail.value = '';
+	page.value = 'password';
+	nextTick(() => {
+		passwordPageEl.value?.resetCaptcha();
+	});
+}
+
 async function tryLogin(req: Partial<Misskey.entities.SigninFlowRequest>): Promise<Misskey.entities.SigninFlowResponse> {
 	const _req = {
 		username: req.username ?? userInfo.value?.username,
@@ -246,6 +289,13 @@ async function tryLogin(req: Partial<Misskey.entities.SigninFlowRequest>): Promi
 				}
 				case 'totp': {
 					page.value = 'totp';
+					break;
+				}
+				case 'emailOtp': {
+					emailOtpChallengeId.value = res.challengeId;
+					emailOtpMaskedEmail.value = res.maskedEmail;
+					emailOtpExpiresInMinutes.value = res.expiresInMinutes;
+					page.value = 'emailOtp';
 					break;
 				}
 				case 'passkey': {
@@ -354,6 +404,57 @@ function onSigninApiError(err?: any): void {
 			});
 			break;
 		}
+		case 'd4b9f6e2-6a1d-4d87-8a3b-1c2e4f8a9001': {
+			os.alert({
+				type: 'error',
+				title: i18n.ts.loginFailed,
+				text: i18n.ts._inactiveLoginProtection.emailUnverified,
+			});
+			break;
+		}
+		case 'd4b9f6e2-6a1d-4d87-8a3b-1c2e4f8a9002': {
+			emailOtpPageEl.value?.clear();
+			os.alert({
+				type: 'error',
+				title: i18n.ts.loginFailed,
+				text: i18n.ts._inactiveLoginProtection.invalidCode,
+			});
+			break;
+		}
+		case 'd4b9f6e2-6a1d-4d87-8a3b-1c2e4f8a9003': {
+			onEmailOtpBack();
+			os.alert({
+				type: 'error',
+				title: i18n.ts.loginFailed,
+				text: i18n.ts._inactiveLoginProtection.tooManyAttempts,
+			});
+			break;
+		}
+		case 'd4b9f6e2-6a1d-4d87-8a3b-1c2e4f8a9004': {
+			onEmailOtpBack();
+			os.alert({
+				type: 'error',
+				title: i18n.ts.loginFailed,
+				text: i18n.ts._inactiveLoginProtection.expiredOrInvalid,
+			});
+			break;
+		}
+		case 'd4b9f6e2-6a1d-4d87-8a3b-1c2e4f8a9005': {
+			os.alert({
+				type: 'error',
+				title: i18n.ts.loginFailed,
+				text: i18n.ts._inactiveLoginProtection.otpRateLimited,
+			});
+			break;
+		}
+		case 'd4b9f6e2-6a1d-4d87-8a3b-1c2e4f8a9006': {
+			os.alert({
+				type: 'error',
+				title: i18n.ts.loginFailed,
+				text: i18n.ts._inactiveLoginProtection.emailSendFailed,
+			});
+			break;
+		}
 		default: {
 			console.error(err);
 			os.alert({
@@ -379,6 +480,8 @@ onBeforeUnmount(() => {
 	password.value = '';
 	needCaptcha.value = false;
 	userInfo.value = null;
+	emailOtpChallengeId.value = '';
+	emailOtpMaskedEmail.value = '';
 });
 </script>
 

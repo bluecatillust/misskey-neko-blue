@@ -25,6 +25,10 @@ import { WebAuthnService } from '@/core/WebAuthnService.js';
 import { UserAuthService } from '@/core/UserAuthService.js';
 import { CaptchaService } from '@/core/CaptchaService.js';
 import { LoggerService } from '@/core/LoggerService.js';
+import {
+	INACTIVE_LOGIN_ERROR_IDS,
+	InactiveLoginProtectionService,
+} from '@/core/InactiveLoginProtectionService.js';
 import { FastifyReplyError } from '@/misc/fastify-reply-error.js';
 import { RateLimiterService } from './RateLimiterService.js';
 import { SigninService } from './SigninService.js';
@@ -61,6 +65,7 @@ export class SigninApiService {
 		private userAuthService: UserAuthService,
 		private webAuthnService: WebAuthnService,
 		private captchaService: CaptchaService,
+		private inactiveLoginProtectionService: InactiveLoginProtectionService,
 	) {
 		this.logger = this.loggerService.getLogger('Signin');
 	}
@@ -72,6 +77,8 @@ export class SigninApiService {
 				username: string;
 				password?: string;
 				token?: string;
+				emailOtp?: string;
+				inactiveChallengeId?: string;
 				credential?: AuthenticationResponseJSON;
 				'hcaptcha-response'?: string;
 				'g-recaptcha-response'?: string;
@@ -89,6 +96,8 @@ export class SigninApiService {
 		const username = body['username'];
 		const password = body['password'];
 		const token = body['token'];
+		const emailOtp = body['emailOtp'];
+		const inactiveChallengeId = body['inactiveChallengeId'];
 
 		function error(status: number, error: { id: string }) {
 			reply.code(status);
@@ -123,6 +132,16 @@ export class SigninApiService {
 			return;
 		}
 
+		if (emailOtp != null && typeof emailOtp !== 'string') {
+			reply.code(400);
+			return;
+		}
+
+		if (inactiveChallengeId != null && typeof inactiveChallengeId !== 'string') {
+			reply.code(400);
+			return;
+		}
+
 		// Fetch user
 		const user = await this.usersRepository.findOneBy({
 			usernameLower: username.toLowerCase(),
@@ -141,7 +160,45 @@ export class SigninApiService {
 			});
 		}
 
+		const fail = async (status?: number, failure?: { id: string; }) => {
+			// Append signin history
+			await this.signinsRepository.insert({
+				id: this.idService.gen(),
+				userId: user.id,
+				ip: request.ip,
+				headers: request.headers as any,
+				success: false,
+			});
+
+			return error(status ?? 500, failure ?? { id: '4e30e80c-e338-45a0-8c8f-44455efa3b76' });
+		};
+
 		const profile = await this.userProfilesRepository.findOneByOrFail({ userId: user.id });
+
+		if (inactiveChallengeId != null) {
+			if (emailOtp == null) {
+				reply.code(400);
+				return;
+			}
+
+			if (user.isDeleted || profile.twoFactorEnabled) {
+				return await fail(403, { id: INACTIVE_LOGIN_ERROR_IDS.expiredOrInvalid });
+			}
+
+			const verify = await this.inactiveLoginProtectionService.verifyEmailOtpChallenge(user.id, inactiveChallengeId, emailOtp);
+			if (!verify.ok) {
+				if (verify.reason === 'too_many_attempts') {
+					return await fail(403, { id: INACTIVE_LOGIN_ERROR_IDS.tooManyAttempts });
+				}
+				if (verify.reason === 'invalid_code') {
+					return await fail(403, { id: INACTIVE_LOGIN_ERROR_IDS.invalidCode });
+				}
+				return await fail(403, { id: INACTIVE_LOGIN_ERROR_IDS.expiredOrInvalid });
+			}
+
+			return this.signinService.signin(request, reply, user);
+		}
+
 		const securityKeysAvailable = await this.userSecurityKeysRepository.countBy({ userId: user.id }).then(result => result >= 1);
 
 		if (password == null) {
@@ -166,19 +223,6 @@ export class SigninApiService {
 
 		// Compare password
 		const same = await bcrypt.compare(password, profile.password!);
-
-		const fail = async (status?: number, failure?: { id: string; }) => {
-			// Append signin history
-			await this.signinsRepository.insert({
-				id: this.idService.gen(),
-				userId: user.id,
-				ip: request.ip,
-				headers: request.headers as any,
-				success: false,
-			});
-
-			return error(status ?? 500, failure ?? { id: '4e30e80c-e338-45a0-8c8f-44455efa3b76' });
-		};
 
 		if (!profile.twoFactorEnabled) {
 			if (process.env.NODE_ENV !== 'test') {
@@ -214,6 +258,38 @@ export class SigninApiService {
 			}
 
 			if (same) {
+				const inactiveStatus = await this.inactiveLoginProtectionService.evaluateUserStatus(user, profile);
+				if (inactiveStatus.state === 'bypassed') {
+					await this.inactiveLoginProtectionService.consumeAdminBypassAndMarkActive(user.id);
+					return this.signinService.signin(request, reply, user);
+				}
+
+				if (inactiveStatus.state === 'inactive') {
+					if (!inactiveStatus.emailVerified) {
+						return await fail(403, { id: INACTIVE_LOGIN_ERROR_IDS.emailUnverified });
+					}
+
+					const challenge = await this.inactiveLoginProtectionService.issueEmailOtpChallenge(user, profile);
+					if (!challenge.ok) {
+						if (challenge.reason === 'cooldown' || challenge.reason === 'rate_limited') {
+							return error(429, { id: INACTIVE_LOGIN_ERROR_IDS.otpRateLimited });
+						}
+						if (challenge.reason === 'email_disabled' || challenge.reason === 'email_unverified') {
+							return await fail(403, { id: INACTIVE_LOGIN_ERROR_IDS.emailUnverified });
+						}
+						return await fail(500, { id: INACTIVE_LOGIN_ERROR_IDS.emailSendFailed });
+					}
+
+					reply.code(200);
+					return {
+						finished: false,
+						next: 'emailOtp',
+						challengeId: challenge.challengeId,
+						maskedEmail: challenge.maskedEmail,
+						expiresInMinutes: challenge.expiresInMinutes,
+					} satisfies Misskey.entities.SigninFlowResponse;
+				}
+
 				return this.signinService.signin(request, reply, user);
 			} else {
 				return await fail(403, {

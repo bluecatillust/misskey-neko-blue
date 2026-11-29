@@ -85,6 +85,10 @@ const REPEATABLE_SYSTEM_JOB_DEF = [{
 	name: 'cleanRemoteNotes',
 	// 毎日午前4時に起動(最も人の少ない時間帯)
 	pattern: '0 4 * * *',
+}, {
+	name: 'cleanupInactiveTokens',
+	// 毎日午前3時15分に起動(休眠アカウントの放置トークン整理)
+	pattern: '15 3 * * *',
 }];
 
 function parseRedisInfo(infoText: string): Record<string, string> {

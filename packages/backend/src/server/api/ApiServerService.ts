@@ -134,6 +134,8 @@ export class ApiServerService {
 				username: string;
 				password?: string;
 				token?: string;
+				emailOtp?: string;
+				inactiveChallengeId?: string;
 				credential?: AuthenticationResponseJSON;
 				'hcaptcha-response'?: string;
 				'g-recaptcha-response'?: string;

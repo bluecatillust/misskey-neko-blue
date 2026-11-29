@@ -120,6 +120,15 @@ type Source = {
 	deactivateAntennaThreshold?: number;
 	pidFile: string;
 
+	inactiveLoginProtection?: {
+		enabled?: boolean;
+		inactivityDays?: number;
+		revokeNativeTokens?: boolean;
+		revokeUnusedAccessTokens?: boolean;
+		otpTtlMinutes?: number;
+		adminBypassHours?: number;
+	};
+
 	logging?: {
 		format?: LogFormat;
 		level?: LogLevelSetting;
@@ -231,6 +240,16 @@ export type Config = {
 	perUserNotificationsMaxCount: number;
 	deactivateAntennaThreshold: number;
 	pidFile: string;
+	inactiveLoginProtection: InactiveLoginProtectionConfig;
+};
+
+export type InactiveLoginProtectionConfig = {
+	enabled: boolean;
+	inactivityDays: number;
+	revokeNativeTokens: boolean;
+	revokeUnusedAccessTokens: boolean;
+	otpTtlMinutes: number;
+	adminBypassHours: number;
 };
 
 export type FulltextSearchProvider = 'sqlLike' | 'sqlPgroonga' | 'meilisearch';
@@ -357,8 +376,35 @@ export function loadConfig(): Config {
 		perUserNotificationsMaxCount: config.perUserNotificationsMaxCount ?? 500,
 		deactivateAntennaThreshold: config.deactivateAntennaThreshold ?? (1000 * 60 * 60 * 24 * 7),
 		pidFile: config.pidFile,
+		inactiveLoginProtection: resolveInactiveLoginProtectionConfig(config.inactiveLoginProtection),
 		logging: config.logging,
 	};
+}
+
+function resolveInactiveLoginProtectionConfig(
+	source: Source['inactiveLoginProtection'],
+): InactiveLoginProtectionConfig {
+	const enabled = source?.enabled === true;
+	const inactivityDays = validatePositiveInteger('inactiveLoginProtection.inactivityDays', source?.inactivityDays, 90, 1, 3650);
+	const otpTtlMinutes = validatePositiveInteger('inactiveLoginProtection.otpTtlMinutes', source?.otpTtlMinutes, 10, 1, 60);
+	const adminBypassHours = validatePositiveInteger('inactiveLoginProtection.adminBypassHours', source?.adminBypassHours, 24, 1, 168);
+
+	return {
+		enabled,
+		inactivityDays,
+		revokeNativeTokens: source?.revokeNativeTokens ?? true,
+		revokeUnusedAccessTokens: source?.revokeUnusedAccessTokens ?? true,
+		otpTtlMinutes,
+		adminBypassHours,
+	};
+}
+
+function validatePositiveInteger(key: string, value: number | undefined, defaultValue: number, min: number, max: number): number {
+	if (value == null) return defaultValue;
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+		throw new Error(`${key}=${JSON.stringify(value)} is invalid. It must be an integer between ${min} and ${max}.`);
+	}
+	return value;
 }
 
 function tryCreateUrl(url: string) {

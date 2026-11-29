@@ -190,6 +190,8 @@ export const moderationLogTypes = [
 	'deleteGalleryPost',
 	'deleteChatRoom',
 	'updateProxyAccountDescription',
+	'bypassInactiveLoginLock',
+	'revokeInactiveLoginLockBypass',
 ] as const;
 
 export const rolePolicies = [
@@ -537,5 +539,16 @@ export type ModerationLogPayloads = {
 	updateProxyAccountDescription: {
 		before: string | null;
 		after: string | null;
-	}
+	};
+	bypassInactiveLoginLock: {
+		userId: string;
+		userUsername: string;
+		userHost: string | null;
+		expiresAt: string;
+	};
+	revokeInactiveLoginLockBypass: {
+		userId: string;
+		userUsername: string;
+		userHost: string | null;
+	};
 };

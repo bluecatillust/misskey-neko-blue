@@ -577,6 +577,88 @@ the two TypeScript type fixes applied before the passing checks and build).
 Local `git diff --check`, SPDX check (2,514 files) and helper assertions also
 pass.
 
+### Protect inactive accounts with email OTP, automatic stale token revocation, and admin bypass
+
+Files:
+
+- `.config/example.yml`
+- `locales/ja-JP.yml`
+- `packages/backend/src/config.ts`
+- `packages/backend/src/core/CoreModule.ts`
+- `packages/backend/src/core/InactiveLoginProtectionService.ts`
+- `packages/backend/src/core/QueueService.ts`
+- `packages/backend/src/queue/QueueProcessorModule.ts`
+- `packages/backend/src/queue/QueueProcessorService.ts`
+- `packages/backend/src/queue/processors/CleanupInactiveTokensProcessorService.ts`
+- `packages/backend/src/server/api/ApiServerService.ts`
+- `packages/backend/src/server/api/AuthenticateService.ts`
+- `packages/backend/src/server/api/SigninApiService.ts`
+- `packages/backend/src/server/api/SigninService.ts`
+- `packages/backend/src/server/api/endpoint-list.ts`
+- `packages/backend/src/server/api/endpoints/admin/accounts/set-inactive-login-bypass.ts`
+- `packages/backend/src/server/api/endpoints/admin/show-user.ts`
+- `packages/backend/src/server/api/endpoints/reset-password.ts`
+- `packages/backend/src/types.ts`
+- `packages/backend/test/unit/core/InactiveLoginProtectionService.ts`
+- `packages/backend/test/unit/server/api/SigninApiService.inactive.ts`
+- `packages/frontend/src/components/MkSignin.email-otp.vue`
+- `packages/frontend/src/components/MkSignin.vue`
+- `packages/frontend/src/pages/admin-user.vue`
+- `packages/frontend/src/pages/admin/modlog.ModLog.vue`
+- `packages/i18n/src/autogen/locale.ts`
+- `packages/misskey-js/src/consts.ts`
+- `packages/misskey-js/src/entities.ts`
+- `packages/misskey-js/src/autogen/`
+- `packages/misskey-js/etc/misskey-js.api.md`
+
+Optional configuration under `inactiveLoginProtection` in `.config/default.yml`
+(disabled by default; no database migration or new dependency is required) adds
+hijacking protection for long-inactive local accounts:
+
+- Scope and activity detection: Applies to active local accounts excluding
+  moderators/administrators (`RoleService.isModerator`), bots (`isBot`), and
+  accounts with 2FA or passkeys enabled. Effective last activity uses the newest
+  timestamp among `user.lastActiveDate`, latest successful `signin`, latest
+  `access_token` usage/creation, and account creation, and native-token API
+  authentication refreshes `lastActiveDate` in the background at most once per
+  hour so API-only clients are not misclassified.
+- Sign-in verification: After CAPTCHA verification and password verification
+  succeed for an inactive account (default 90 days), accounts with a verified
+  email receive a 6-digit single-use verification code stored hashed in Redis
+  (default 10-minute TTL, 5-attempt limit, 60-second resend cooldown, 5 sends
+  per hour) paired with a short-lived `challengeId` so `MkSignin` completes the
+  check in-place without re-running single-use CAPTCHA tokens. Inactive accounts
+  without a verified email are rejected with a dedicated error prompting them to
+  contact an administrator. Completing an email password reset refreshes
+  `lastActiveDate` and regenerates the native `user.token`.
+- Automatic stale-token revocation: A daily BullMQ system job
+  (`cleanupInactiveTokens`, 03:15) revokes native `user.token` sessions of
+  inactive accounts and deletes `access_token` records unused for longer than
+  `inactivityDays` (keeping active app tokens intact). On-demand checking in
+  `AuthenticateService` also revokes stale native tokens before the daily job
+  runs.
+- Admin visibility and temporary bypass: `admin/show-user` and `admin-user.vue`
+  display the protection state, effective last active timestamp, and active
+  bypass expiration. Moderators can grant or revoke a temporary bypass
+  (default 24 hours, stored in Redis) via
+  `admin/accounts/set-inactive-login-bypass`, logged in moderation logs as
+  `bypassInactiveLoginLock` / `revokeInactiveLoginLockBypass`.
+
+Validation: PASS on the VPS (`2026.11.1-neko.blue`, Node.js 26.13.1, pnpm
+12.20.0) for the deployed patch (SHA-256
+`3e692ae7fb186d36a71ac2ad0b9b47cf8e485525f6a44a1f18e84e36d2ee0e09`): `i18n` and
+`misskey-js` builds, backend/frontend type checks (`tsc` and `vue-tsc`),
+changed-file ESLint (16 backend and 4 frontend files), new backend unit tests
+(`InactiveLoginProtectionService.ts` and `SigninApiService.inactive.ts`), full
+`pnpm build`, `.config/default.yml` YAML validation with
+`inactiveLoginProtection.enabled: true`, service restart, `/api/meta`
+(`2026.11.1-neko.blue`), and unauthenticated
+`/api/admin/accounts/set-inactive-login-bypass` (`401 CREDENTIAL_REQUIRED`).
+Local `git diff --check`, SPDX check (2,520 files), clean `git apply --check`,
+AST parsing, and helper/config assertions also pass. Production browser UI
+verification of the admin user view and inactive OTP sign-in flow is left to
+operator verification.
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.11.1.

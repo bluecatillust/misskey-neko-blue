@@ -440,6 +440,18 @@ proxyBypassHosts:
 # PID File of master process
 #pidFile: /tmp/misskey.pid
 
+# Inactive account login protection (neko.blue local feature)
+# When enabled, local non-moderator, non-bot, non-MFA accounts inactive for
+# inactivityDays require a 6-digit email verification code on sign-in, and
+# stale tokens are automatically revoked.
+# inactiveLoginProtection:
+#   enabled: false
+#   inactivityDays: 90
+#   revokeNativeTokens: true
+#   revokeUnusedAccessTokens: true
+#   otpTtlMinutes: 10
+#   adminBypassHours: 24
+
 # Log settings
 # logging:
 #   # Log output format. "json" outputs one-line JSON; defaults to "pretty".

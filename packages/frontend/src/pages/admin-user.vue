@@ -48,6 +48,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<template #key>{{ i18n.ts.email }}</template>
 						<template #value><span class="_monospace">{{ info.email }}</span></template>
 					</MkKeyValue>
+					<template v-if="info && user.host == null">
+						<MkKeyValue oneline>
+							<template #key>{{ i18n.ts._inactiveLoginProtection.statusLabel }}</template>
+							<template #value><span>{{ inactiveProtectionStatusLabel }}</span></template>
+						</MkKeyValue>
+						<MkKeyValue v-if="info.inactiveLoginProtection.effectiveLastActiveDate" oneline>
+							<template #key>{{ i18n.ts._inactiveLoginProtection.effectiveLastActiveDate }}</template>
+							<template #value><span class="_monospace"><MkTime :time="info.inactiveLoginProtection.effectiveLastActiveDate" :mode="'detail'"/></span></template>
+						</MkKeyValue>
+						<MkKeyValue v-if="info.inactiveLoginProtection.bypassExpiresAt" oneline>
+							<template #key>{{ i18n.ts._inactiveLoginProtection.bypassExpiresAt }}</template>
+							<template #value><span class="_monospace"><MkTime :time="info.inactiveLoginProtection.bypassExpiresAt" :mode="'detail'"/></span></template>
+						</MkKeyValue>
+					</template>
 				</template>
 			</div>
 
@@ -98,7 +112,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 					<div>
 						<MkButton v-if="user.host == null" inline style="margin-right: 8px;" @click="resetPassword"><i class="ti ti-key"></i> {{ i18n.ts.resetPassword }}</MkButton>
-						<MkButton v-if="user.host == null" inline @click="unsetMfa"><i class="ti ti-shield"></i> {{ i18n.ts.unsetMfa }}</MkButton>
+						<MkButton v-if="user.host == null" inline style="margin-right: 8px;" @click="unsetMfa"><i class="ti ti-shield"></i> {{ i18n.ts.unsetMfa }}</MkButton>
+						<MkButton v-if="user.host == null && info.inactiveLoginProtection.state === 'inactive'" inline @click="setInactiveLoginBypass(true)"><i class="ti ti-lock-open"></i> {{ i18n.ts._inactiveLoginProtection.grantBypass }}</MkButton>
+						<MkButton v-else-if="user.host == null && info.inactiveLoginProtection.bypassExpiresAt != null" inline @click="setInactiveLoginBypass(false)"><i class="ti ti-lock"></i> {{ i18n.ts._inactiveLoginProtection.revokeBypass }}</MkButton>
 					</div>
 
 					<MkFolder>
@@ -264,6 +280,32 @@ const silenced = ref(info.value.isSilenced);
 const suspended = ref(info.value.isSuspended);
 const isSystem = ref(user.value.host == null && user.value.username.includes('.'));
 const moderationNote = ref(info.value.moderationNote);
+const inactiveProtectionStatusLabel = computed(() => {
+	const protection = info.value.inactiveLoginProtection;
+	switch (protection.state) {
+		case 'disabled':
+			return i18n.ts._inactiveLoginProtection.statusDisabled;
+		case 'active':
+			return i18n.tsx._inactiveLoginProtection.statusActive({ days: protection.inactivityDays });
+		case 'inactive':
+			return i18n.tsx._inactiveLoginProtection.statusInactive({ days: protection.inactivityDays });
+		case 'bypassed':
+			return i18n.ts._inactiveLoginProtection.statusBypassed;
+		case 'exempt': {
+			const reasonMap = {
+				disabled: i18n.ts._inactiveLoginProtection.statusDisabled,
+				remote: i18n.ts._inactiveLoginProtection.exemptReasonRemote,
+				suspended: i18n.ts._inactiveLoginProtection.exemptReasonSuspended,
+				deleted: i18n.ts._inactiveLoginProtection.exemptReasonDeleted,
+				bot: i18n.ts._inactiveLoginProtection.exemptReasonBot,
+				moderator: i18n.ts._inactiveLoginProtection.exemptReasonModerator,
+				mfa: i18n.ts._inactiveLoginProtection.exemptReasonMfa,
+			} as const;
+			const reason = protection.exemptReason != null ? reasonMap[protection.exemptReason] : '-';
+			return i18n.tsx._inactiveLoginProtection.statusExempt({ reason });
+		}
+	}
+});
 const filesPaginator = markRaw(new Paginator('admin/drive/files', {
 	limit: 10,
 	computedParams: computed(() => ({
@@ -357,6 +399,23 @@ async function unsetMfa() {
 			userId: user.value.id,
 		});
 	}
+}
+
+async function setInactiveLoginBypass(bypass: boolean) {
+	const confirm = await os.confirm({
+		type: 'warning',
+		text: bypass
+			? i18n.ts._inactiveLoginProtection.grantBypassConfirm
+			: i18n.ts._inactiveLoginProtection.revokeBypassConfirm,
+	});
+	if (confirm.canceled) {
+		return;
+	}
+	await os.apiWithDialog('admin/accounts/set-inactive-login-bypass', {
+		userId: user.value.id,
+		bypass,
+	});
+	await refreshUser();
 }
 
 async function toggleSuspend(v: boolean) {
