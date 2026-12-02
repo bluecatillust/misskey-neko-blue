@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { createApp, defineAsyncComponent, markRaw } from 'vue';
+import { createApp, defineAsyncComponent, markRaw, watch } from 'vue';
 import { ui } from '@@/js/config.js';
 import * as Misskey from 'misskey-js';
 import { compareVersions } from 'compare-versions';
@@ -29,6 +29,7 @@ import { prefer } from '@/preferences.js';
 import { updateCurrentAccount } from '@/accounts.js';
 import { unisonReload } from '@/utility/unison-reload.js';
 import { isBirthday } from '@/utility/is-birthday.js';
+import { resolveSeasonalScreenEffect } from '@/utility/seasonal-effect.js';
 
 export async function mainBoot() {
 	const { isClientUpdated, lastVersion } = await common(async () => {
@@ -72,24 +73,28 @@ export async function mainBoot() {
 
 	try {
 		if (prefer.s.enableSeasonalScreenEffect) {
-			const month = new Date().getMonth() + 1;
-			if (prefer.s.hemisphere === 'S') {
-				// ▼南半球
-				if (month === 7 || month === 8) {
-					const SnowfallEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
-					new SnowfallEffect({}).render();
-				}
-			} else {
-				// ▼北半球
-				if (month === 12 || month === 1) {
-					const SnowfallEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
-					new SnowfallEffect({}).render();
-				} else if (month === 3 || month === 4) {
-					const SakuraEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
-					new SakuraEffect({
-						sakura: true,
-					}).render();
-				}
+			const effectKind = resolveSeasonalScreenEffect({
+				hemisphere: prefer.s.hemisphere,
+				search: window.location.search,
+			});
+			if (effectKind === 'christmas' || effectKind === 'christmas-eve') {
+				const ChristmasEffect = (await import('@/utility/christmas-effect.js')).ChristmasEffect;
+				const effect = new ChristmasEffect({
+					eve: effectKind === 'christmas-eve',
+					isDark: store.s.darkMode,
+				});
+				effect.render();
+				watch(store.r.darkMode, (isDark) => {
+					effect.setDarkMode(isDark);
+				});
+			} else if (effectKind === 'snow') {
+				const SnowfallEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
+				new SnowfallEffect({}).render();
+			} else if (effectKind === 'sakura') {
+				const SakuraEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
+				new SakuraEffect({
+					sakura: true,
+				}).render();
 			}
 		}
 	} catch (error) {

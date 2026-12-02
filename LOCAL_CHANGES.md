@@ -659,6 +659,53 @@ AST parsing, and helper/config assertions also pass. Production browser UI
 verification of the admin user view and inactive OTP sign-in flow is left to
 operator verification.
 
+### Add a Christmas seasonal screen effect and narrow northern snowfall to Dec 26–Jan 31
+
+Files:
+
+- `packages/frontend/src/boot/main-boot.ts`
+- `packages/frontend/src/utility/seasonal-effect.ts`
+- `packages/frontend/src/utility/christmas-effect.ts`
+- `packages/frontend/test/unit/seasonal-effect.test.ts`
+
+Extends the existing opt-in "Seasonal screen effect" (`enableSeasonalScreenEffect`,
+still disabled by default) with a dedicated Christmas falling-motif effect while
+keeping northern-hemisphere snowfall for late December through January:
+
+- Schedule and hemisphere rules (`seasonal-effect.ts`):
+  - December 1–23 (both hemispheres): `christmas` (normal Christmas motifs).
+  - December 24–25 (both hemispheres): `christmas-eve` (enhanced Christmas Eve/Day
+    motif mix, particle density, and twinkle).
+  - Northern hemisphere: `snow` from December 26 through January 31 (changed from
+    all of December and January) and `sakura` in March and April.
+  - Southern hemisphere: `snow` remains July and August.
+  - Preview override: When `enableSeasonalScreenEffect` is enabled, the
+    `?seasonalEffect=` query parameter accepts `christmas`, `christmas-eve`,
+    `snow`, `sakura`, or `none` (unrecognized values fall back to the calendar
+    date).
+- Rendering and themes (`christmas-effect.ts`):
+  - Renders 7 programmatically drawn vector Canvas 2D sprites (no external image
+    assets): snowflakes, golden stars, red ornaments, holly leaves with berries,
+    golden bells, plus rare Santa hats and blue `neko.blue` cat paws (5% combined
+    on Dec 1–23, 10% combined on Dec 24–25).
+  - Dynamically imported only when active, tuned to gentle translucency and
+    motion (`densityScale: 2.0`, `sizeScale: 1.0`, `opacityScale: 0.6`,
+    `speedScale: 1.5`), adapts colors live via `watch(store.r.darkMode, ...)`,
+    and pauses animation frames while the tab is hidden (`visibilitychange`).
+  - No backend, API, database migration, locale, or dependency changes are
+    required.
+
+Validation: PASS on the VPS (`2026.11.1-neko.blue`, Node.js 26.13.1, pnpm
+12.20.0) for the deployed patch (SHA-256
+`e5251d28b905e33bf3f31974eb7fc6b4b569364c942ea4c73ed1b6fdc8a83c36`):
+`sha256sum -c`, `git apply --check`, changed-file ESLint (4 frontend files),
+new Vitest unit suite (`seasonal-effect.test.ts`, 5/5 passed), frontend type
+check (`vue-tsc --noEmit`), full `pnpm build`, service restart (`misskey.service`
+master/worker active), and `/api/meta` (`2026.11.1-neko.blue`). Local
+`git diff --check`, SPDX check (2,523 files), clean `HEAD` forward/reverse
+`git apply --check`, TypeScript syntax checks, and mock DOM/Canvas lifecycle
+assertions also pass.
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.11.1.
