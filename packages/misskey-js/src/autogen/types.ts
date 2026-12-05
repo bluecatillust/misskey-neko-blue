@@ -4883,6 +4883,12 @@ export type components = {
                 orientation?: number;
                 /** @example rgb(40,65,87) */
                 avgColor?: string;
+                mediaEffect?: {
+                    /** @enum {string} */
+                    kind: 'sparkle' | 'magic-aura' | 'hologram' | 'fireworks' | 'confetti' | 'heart-shower' | 'sakura-storm' | 'crystal-snow' | 'rain-ripples' | 'ember-flame' | 'shooting-stars' | 'speed-lines' | 'cyber-neon' | 'lightning' | 'neko-blue';
+                    /** @enum {string} */
+                    intensity: 'subtle' | 'normal' | 'vivid';
+                } | null;
             };
             /** Format: url */
             url: string;
@@ -20374,6 +20380,12 @@ export interface operations {
                     name?: string;
                     isSensitive?: boolean;
                     comment?: string | null;
+                    mediaEffect?: {
+                        /** @enum {string} */
+                        kind: 'sparkle' | 'magic-aura' | 'hologram' | 'fireworks' | 'confetti' | 'heart-shower' | 'sakura-storm' | 'crystal-snow' | 'rain-ripples' | 'ember-flame' | 'shooting-stars' | 'speed-lines' | 'cyber-neon' | 'lightning' | 'neko-blue';
+                        /** @enum {string} */
+                        intensity: 'subtle' | 'normal' | 'vivid';
+                    } | null;
                 };
             };
         };

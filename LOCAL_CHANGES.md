@@ -756,6 +756,109 @@ service restart (`misskey.service` master/worker active), `/api/meta`
 `git apply --check`, TypeScript syntax checks, and 19-preset mock DOM/Canvas
 lifecycle assertions also pass.
 
+### Per-file media effects and interactive preview page
+
+Files:
+
+- `locales/ja-JP.yml`
+- `packages/backend/src/core/DriveService.ts`
+- `packages/backend/src/misc/media-effect.ts`
+- `packages/backend/src/models/DriveFile.ts`
+- `packages/backend/src/models/json-schema/drive-file.ts`
+- `packages/backend/src/server/api/endpoints/drive/files/update.ts`
+- `packages/backend/test/unit/core/DriveFileMediaEffect.ts`
+- `packages/frontend/src/boot/main-boot.ts`
+- `packages/frontend/src/components/MkDriveFileThumbnail.vue`
+- `packages/frontend/src/components/MkLightbox.item.vue`
+- `packages/frontend/src/components/MkLightbox.vue`
+- `packages/frontend/src/components/MkMediaEffectEditWindow.vue`
+- `packages/frontend/src/components/MkMediaEffectOverlay.vue`
+- `packages/frontend/src/components/MkMediaImage.vue`
+- `packages/frontend/src/components/MkMediaVideo.vue`
+- `packages/frontend/src/components/MkPostForm.vue`
+- `packages/frontend/src/components/MkPostFormAttaches.vue`
+- `packages/frontend/src/components/MkUploaderItems.vue`
+- `packages/frontend/src/composables/use-uploader.ts`
+- `packages/frontend/src/pages/drive.file.info.vue`
+- `packages/frontend/src/pages/media-effects-preview.vue`
+- `packages/frontend/src/router.definition.ts`
+- `packages/frontend/src/ui/_common_/common.ts`
+- `packages/frontend/src/utility/get-drive-file-menu.ts`
+- `packages/frontend/src/utility/media-effect-renderer.ts`
+- `packages/frontend/src/utility/media-effect.ts`
+- `packages/frontend/src/utility/seasonal-canvas-effect.ts`
+- `packages/frontend/src/utility/seasonal-effect-controller.ts`
+- `packages/frontend/src/utility/snowfall-effect.ts`
+- `packages/frontend/test/unit/media-effect.test.ts`
+- `packages/i18n/src/autogen/locale.ts`
+- `packages/misskey-js/src/autogen/types.ts`
+
+Local users can attach visual overlay effects to their own `image/*` (including
+GIF/WebP/APNG) and `video/*` Drive files, and preview them on a dedicated page
+without affecting ActivityPub federation:
+
+- Storage and federation safety:
+  - Effect settings (`{ kind, intensity }`) are persisted in the existing
+    `DriveFile.properties.mediaEffect` (`jsonb`) field, so no database migration
+    is required.
+  - `ApRendererService.renderDocument()` only reads `width` and `height` from
+    `properties`, leaving ActivityPub federation payloads unchanged.
+  - `drive/files/update` and `DriveService.updateFile()` restrict `mediaEffect`
+    changes to the local file owner (`file.userId === me.id`,
+    `file.userHost == null`, `me.host == null`) and `image/*` / `video/*` MIME
+    types, rejecting moderator overrides, remote files, and other MIME types.
+- Effect engine and two-tier playback:
+  - Provides 15 presets across 5 categories (`light`: `sparkle`, `magic-aura`,
+    `hologram`; `celebration`: `fireworks`, `confetti`, `heart-shower`;
+    `nature`: `sakura-storm`, `crystal-snow`, `rain-ripples`, `ember-flame`,
+    `shooting-stars`; `comic`: `speed-lines`, `cyber-neon`, `lightning`;
+    `neko`: `neko-blue`) with 3 intensities (`subtle`, `normal`, `vivid`).
+  - Dual-layer Canvas 2D rendering (pigmented strokes/shadows plus additive
+    highlights) keeps effects visible on both dark and pure-white backgrounds.
+  - The renderer chunk (`media-effect-renderer.ts`) is dynamically imported
+    only when an effect-bearing media item renders, shares a single
+    `requestAnimationFrame` ticker, throttles timeline overlays to 30 fps with
+    `IntersectionObserver` viewport culling, and pauses in background tabs.
+  - Playback follows the existing `prefer.s.disableShowingAnimatedImages`
+    setting (no extra user preference). Hidden sensitive/data-saver media never
+    plays effects until revealed.
+  - In `MkLightbox`, effects render at 60 fps with an opening burst, respect
+    per-effect scope (`frame` fitted to the rendered media box vs. `fullscreen`
+    behind controls), fade out and pause while zooming, provide a header `✨`
+    manual play/pause toggle, and pause/fade out the fullscreen seasonal screen
+    effect (`seasonal-effect-controller.ts`) while the Lightbox is open.
+  - Thumbnail grids (`MkDriveFileThumbnail`) show only a compact `✨` indicator
+    badge with tooltip instead of running canvases.
+- Authoring UI and user-facing preview page:
+  - `MkMediaEffectEditWindow` provides live preview, category tabs, intensity
+    selection, and bulk apply (`allowApplyAll`) for multi-file attachments,
+    accessible from pending uploads (`use-uploader.ts`), attached composer
+    files (`MkPostFormAttaches`), Drive context menus (`get-drive-file-menu.ts`),
+    and Drive file details (`drive.file.info.vue`).
+  - `/media-effects-preview` (`loginRequired: false`) is linked from the
+    Instance Menu (`Tools`) and the edit modal, letting users test all 15
+    effects across 3 intensities, dark/white comparison, 4-image grid, video,
+    sensitive reveal, local drag-and-drop preview (browser-only, no upload),
+    and real `MkLightbox` playback.
+
+Validation: PASS on the VPS (`2026.11.1-neko.blue`, Node.js 26.13.1, pnpm
+12.20.0) for the deployed feature patch (initial VPS patch SHA-256
+`1ab93bb04da0fbfeea6fa97e4cd6cfe7b8d980ba342ae8015e43bc2d9ae11d88` followed by a
+single-line `@stylistic/brace-style` `eslint --fix` in
+`media-effect-renderer.ts`; regenerated clean patch SHA-256
+`bce0ef85111c450152ff09257fa9e258b7aaf9de1fda4c1c143005a30b081ca7`):
+`sha256sum -c`, `git apply --check`, `pnpm --filter i18n verify`,
+`pnpm --filter i18n build`, `pnpm --filter misskey-js build`,
+`pnpm --filter backend typecheck`, `pnpm --filter frontend typecheck`
+(`vue-tsc --noEmit`), changed-file ESLint (6 backend files and 23 frontend
+files, 0 errors), frontend Vitest suite (27 files / 288 tests passed,
+including `media-effect.test.ts` 5/5), backend `DriveFileMediaEffect.ts`
+(6/6 passed), full production `pnpm build`, `misskey.service` restart
+(master/worker active), and `/api/meta` (`2026.11.1-neko.blue`). Local
+`git diff --check`, `scripts/check-spdx.mjs` (2,537 files), clean `HEAD`
+forward/reverse `git apply --check`, TypeScript/Vue static checks, and
+135-combination mock Canvas 2D lifecycle assertions also pass.
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.11.1.

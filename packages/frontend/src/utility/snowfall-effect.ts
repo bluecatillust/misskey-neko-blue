@@ -48,6 +48,7 @@ export class SnowfallEffect {
 		previous: 0,
 	};
 	private raf = 0;
+	private paused = false;
 
 	private density: number = 1 / 90;
 	private depth = 100;
@@ -154,6 +155,8 @@ export class SnowfallEffect {
 			background: 'transparent',
 			'pointer-events': 'none',
 			'z-index': 2147483647,
+			opacity: '1',
+			transition: 'opacity 0.25s ease',
 		});
 
 		return canvas;
@@ -387,9 +390,27 @@ export class SnowfallEffect {
 		};
 
 		if (this.raf) window.cancelAnimationFrame(this.raf);
-		this.raf = window.requestAnimationFrame(this.update);
+		if (!this.paused) {
+			this.raf = window.requestAnimationFrame(this.update);
+		}
 
 		return this;
+	}
+
+	public setPaused(paused: boolean): void {
+		if (this.paused === paused) return;
+		this.paused = paused;
+		this.canvas.style.opacity = paused ? '0' : '1';
+
+		if (paused) {
+			if (this.raf) {
+				window.cancelAnimationFrame(this.raf);
+				this.raf = 0;
+			}
+		} else if (!this.raf) {
+			this.time.previous = window.performance.now();
+			this.raf = window.requestAnimationFrame(this.update);
+		}
 	}
 
 	private resize(updateSnowflakes = false) {
@@ -413,6 +434,10 @@ export class SnowfallEffect {
 	}
 
 	private update(timestamp: number) {
+		if (this.paused) {
+			this.raf = 0;
+			return;
+		}
 		const { gl, buffers, wind } = this;
 		const elapsed = (timestamp - this.time.start) * this.speed;
 		const delta = timestamp - this.time.previous;

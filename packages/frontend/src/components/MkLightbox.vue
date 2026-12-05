@@ -59,6 +59,7 @@ import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { isTouchUsing } from '@/utility/touch.js';
 import { focusTrap } from '@/utility/focus-trap.js';
+import { acquireSeasonalEffectPause } from '@/utility/seasonal-effect-controller.js';
 
 const props = withDefaults(defineProps<{
 	defaultIndex?: number;
@@ -202,10 +203,14 @@ function onPopState() {
 }
 
 let releaseFocusTrap: (() => void) | null = null;
+let releaseSeasonalPause: (() => void) | null = null;
 
 onMounted(() => {
 	watch([showing], ([showing]) => {
 		if (showing === true) {
+			if (releaseSeasonalPause == null) {
+				releaseSeasonalPause = acquireSeasonalEffectPause();
+			}
 			if (rootEl.value != null) {
 				const { release } = focusTrap(rootEl.value);
 
@@ -214,6 +219,8 @@ onMounted(() => {
 			}
 		} else {
 			releaseFocusTrap?.();
+			releaseSeasonalPause?.();
+			releaseSeasonalPause = null;
 		}
 	}, { immediate: true });
 
@@ -234,6 +241,9 @@ const keymap = {
 } as const satisfies Keymap;
 
 onBeforeUnmount(() => {
+	releaseFocusTrap?.();
+	releaseSeasonalPause?.();
+	releaseSeasonalPause = null;
 	items.clear();
 	window.removeEventListener('resize', onResize);
 	window.removeEventListener('popstate', onPopState);

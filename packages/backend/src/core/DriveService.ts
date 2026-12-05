@@ -44,6 +44,12 @@ import { correctFilename } from '@/misc/correct-filename.js';
 import { isMimeImage } from '@/misc/is-mime-image.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { UtilityService } from '@/core/UtilityService.js';
+import {
+	isMediaEffectSupportedMime,
+	mergeDriveFilePropertiesWithMediaEffect,
+	normalizeDriveFileMediaEffect,
+} from '@/misc/media-effect.js';
+import type { DriveFileMediaEffect } from '@/misc/media-effect.js';
 
 export const FORCED_IMAGE_COMPRESSION_MIN_BYTES = 500 * 1024;
 export const FORCED_IMAGE_COMPRESSION_MAX_DIMENSION = 1500;
@@ -98,6 +104,7 @@ export class DriveService {
 	public static NoSuchFolderError = class extends Error {};
 	public static InvalidFileNameError = class extends Error {};
 	public static CannotUnmarkSensitiveError = class extends Error {};
+	public static UnsupportedMediaEffectFileError = class extends Error {};
 	private registerLogger: Logger;
 	private downloaderLogger: Logger;
 	private deleteLogger: Logger;
@@ -745,20 +752,26 @@ export class DriveService {
 	}
 
 	@bindThis
-	public async updateFile(file: MiDriveFile, values: Partial<MiDriveFile>, updater: MiUser) {
+	public async updateFile(
+		file: MiDriveFile,
+		values: Partial<MiDriveFile> & { mediaEffect?: DriveFileMediaEffect | null },
+		updater: MiUser,
+	) {
 		const alwaysMarkNsfw = (await this.roleService.getUserPolicies(file.userId)).alwaysMarkNsfw;
+		const { mediaEffect, ...restValues } = values;
+		const updateValues: Partial<MiDriveFile> = { ...restValues };
 
-		if (values.name != null && !this.driveFileEntityService.validateFileName(values.name)) {
+		if (updateValues.name != null && !this.driveFileEntityService.validateFileName(updateValues.name)) {
 			throw new DriveService.InvalidFileNameError();
 		}
 
-		if (values.isSensitive !== undefined && values.isSensitive !== file.isSensitive && alwaysMarkNsfw && !values.isSensitive) {
+		if (updateValues.isSensitive !== undefined && updateValues.isSensitive !== file.isSensitive && alwaysMarkNsfw && !updateValues.isSensitive) {
 			throw new DriveService.CannotUnmarkSensitiveError();
 		}
 
-		if (values.folderId != null) {
+		if (updateValues.folderId != null) {
 			const folder = await this.driveFoldersRepository.findOneBy({
-				id: values.folderId,
+				id: updateValues.folderId,
 				userId: file.userId!,
 			});
 
@@ -767,7 +780,21 @@ export class DriveService {
 			}
 		}
 
-		await this.driveFilesRepository.update(file.id, values);
+		if (mediaEffect !== undefined) {
+			if (file.userHost != null || !isMediaEffectSupportedMime(file.type)) {
+				throw new DriveService.UnsupportedMediaEffectFileError();
+			}
+			const normalizedEffect = mediaEffect === null ? null : normalizeDriveFileMediaEffect(mediaEffect);
+			if (mediaEffect !== null && normalizedEffect == null) {
+				throw new DriveService.UnsupportedMediaEffectFileError();
+			}
+			updateValues.properties = mergeDriveFilePropertiesWithMediaEffect(
+				updateValues.properties ?? file.properties,
+				normalizedEffect,
+			);
+		}
+
+		await this.driveFilesRepository.update(file.id, updateValues);
 
 		const fileObj = await this.driveFileEntityService.pack(file.id, { self: true });
 

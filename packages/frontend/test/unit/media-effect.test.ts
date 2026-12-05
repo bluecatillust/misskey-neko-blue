@@ -1,0 +1,165 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { describe, expect, test, vi } from 'vitest';
+import {
+	MEDIA_EFFECT_CATEGORIES,
+	MEDIA_EFFECT_INTENSITIES,
+	MEDIA_EFFECT_KINDS,
+	MEDIA_EFFECT_LIST,
+	canEditDriveFileMediaEffect,
+	formatMediaEffectSummary,
+	formatMediaEffectTooltip,
+	getDriveFileMediaEffect,
+	getMediaEffectMeta,
+	isMediaEffectSupportedMime,
+	normalizeMediaEffect,
+} from '@/utility/media-effect.js';
+import {
+	acquireSeasonalEffectPause,
+	isSeasonalEffectPaused,
+	registerSeasonalScreenEffectController,
+	resetSeasonalEffectControllerForTest,
+} from '@/utility/seasonal-effect-controller.js';
+import { MediaEffectCanvasRenderer } from '@/utility/media-effect-renderer.js';
+
+function createMockContext(): CanvasRenderingContext2D {
+	const gradient = { addColorStop: vi.fn() };
+	return {
+		createLinearGradient: vi.fn(() => gradient),
+		createRadialGradient: vi.fn(() => gradient),
+		save: vi.fn(),
+		restore: vi.fn(),
+		translate: vi.fn(),
+		rotate: vi.fn(),
+		scale: vi.fn(),
+		beginPath: vi.fn(),
+		closePath: vi.fn(),
+		moveTo: vi.fn(),
+		lineTo: vi.fn(),
+		quadraticCurveTo: vi.fn(),
+		bezierCurveTo: vi.fn(),
+		arc: vi.fn(),
+		ellipse: vi.fn(),
+		fill: vi.fn(),
+		stroke: vi.fn(),
+		fillRect: vi.fn(),
+		strokeRect: vi.fn(),
+		clearRect: vi.fn(),
+		setTransform: vi.fn(),
+		setLineDash: vi.fn(),
+	} as unknown as CanvasRenderingContext2D;
+}
+
+describe('media-effect catalog and helpers', () => {
+	test('exposes all 15 effects across 5 categories with valid metadata', () => {
+		expect(MEDIA_EFFECT_KINDS).toHaveLength(15);
+		expect(MEDIA_EFFECT_LIST).toHaveLength(15);
+		expect(MEDIA_EFFECT_CATEGORIES).toHaveLength(5);
+
+		const categories = new Set(MEDIA_EFFECT_LIST.map((item) => item.category));
+		for (const cat of MEDIA_EFFECT_CATEGORIES) {
+			expect(categories.has(cat)).toBe(true);
+		}
+
+		for (const kind of MEDIA_EFFECT_KINDS) {
+			const meta = getMediaEffectMeta(kind);
+			expect(meta.id).toBe(kind);
+			expect(['frame', 'fullscreen']).toContain(meta.scope);
+			expect(meta.label.length).toBeGreaterThan(0);
+		}
+	});
+
+	test('enforces local owner and image/video MIME restrictions', () => {
+		expect(isMediaEffectSupportedMime('image/png')).toBe(true);
+		expect(isMediaEffectSupportedMime('image/gif')).toBe(true);
+		expect(isMediaEffectSupportedMime('video/mp4')).toBe(true);
+		expect(isMediaEffectSupportedMime('audio/ogg')).toBe(false);
+
+		expect(canEditDriveFileMediaEffect({ type: 'image/webp', userId: 'u1', user: null }, 'u1')).toBe(true);
+		expect(canEditDriveFileMediaEffect({ type: 'video/mp4', userId: 'u1', user: { host: null } as any }, 'u1')).toBe(true);
+		expect(canEditDriveFileMediaEffect({ type: 'image/webp', userId: 'u2', user: null }, 'u1')).toBe(false);
+		expect(canEditDriveFileMediaEffect({ type: 'image/webp', userId: 'u1', user: { host: 'remote.example' } as any }, 'u1')).toBe(false);
+		expect(canEditDriveFileMediaEffect({ type: 'audio/mpeg', userId: 'u1', user: null }, 'u1')).toBe(false);
+		expect(canEditDriveFileMediaEffect({ type: 'image/webp', userId: null, user: null }, 'u1')).toBe(false);
+		expect(canEditDriveFileMediaEffect({ type: 'image/webp', userId: null, user: null }, 'u1', { allowMissingUserId: true })).toBe(true);
+		expect(canEditDriveFileMediaEffect({ type: 'image/webp', userId: null, user: { host: 'remote.example' } as any }, 'u1', { allowMissingUserId: true })).toBe(false);
+		expect(canEditDriveFileMediaEffect({ type: 'audio/mpeg', userId: null, user: null }, 'u1', { allowMissingUserId: true })).toBe(false);
+	});
+
+	test('extracts and formats DriveFile mediaEffect cleanly', () => {
+		const valid = getDriveFileMediaEffect({
+			type: 'image/webp',
+			properties: { mediaEffect: { kind: 'sakura-storm', intensity: 'vivid' } },
+		});
+		expect(valid).toEqual({ kind: 'sakura-storm', intensity: 'vivid' });
+		expect(formatMediaEffectSummary(valid)).toContain('華やかな桜吹雪');
+		expect(formatMediaEffectSummary(valid)).toContain('派手');
+		expect(formatMediaEffectTooltip(valid)).toContain('エフェクト:');
+
+		expect(getDriveFileMediaEffect({
+			type: 'audio/mpeg',
+			properties: { mediaEffect: { kind: 'sparkle', intensity: 'normal' } },
+		})).toBeNull();
+		expect(normalizeMediaEffect({ kind: 'unknown', intensity: 'normal' })).toBeNull();
+	});
+});
+
+describe('seasonal-effect-controller pause ref-counting', () => {
+	test('pauses seasonal effect while any overlay holds a lock and resumes on last release', () => {
+		resetSeasonalEffectControllerForTest();
+		const setPaused = vi.fn();
+		registerSeasonalScreenEffectController({ setPaused });
+		expect(setPaused).toHaveBeenLastCalledWith(false);
+		expect(isSeasonalEffectPaused()).toBe(false);
+
+		const release1 = acquireSeasonalEffectPause();
+		expect(setPaused).toHaveBeenLastCalledWith(true);
+		expect(isSeasonalEffectPaused()).toBe(true);
+
+		const release2 = acquireSeasonalEffectPause();
+		expect(isSeasonalEffectPaused()).toBe(true);
+
+		release1();
+		release1(); // idempotent double release
+		expect(isSeasonalEffectPaused()).toBe(true);
+
+		release2();
+		expect(setPaused).toHaveBeenLastCalledWith(false);
+		expect(isSeasonalEffectPaused()).toBe(false);
+		resetSeasonalEffectControllerForTest();
+	});
+});
+
+describe('MediaEffectCanvasRenderer lifecycle', () => {
+	test('renders all 15 effects across timeline/lightbox/modal modes and all 3 intensities without throwing', () => {
+		for (const mode of ['timeline', 'lightbox', 'modal'] as const) {
+			for (const kind of MEDIA_EFFECT_KINDS) {
+				for (const intensity of MEDIA_EFFECT_INTENSITIES) {
+					const ctx = createMockContext();
+					const canvas = {
+						width: 0,
+						height: 0,
+						getContext: () => ctx,
+						getBoundingClientRect: () => ({
+							width: mode === 'lightbox' ? 1280 : 480,
+							height: mode === 'lightbox' ? 720 : 300,
+						}),
+					} as unknown as HTMLCanvasElement;
+
+					const renderer = new MediaEffectCanvasRenderer(canvas, {
+						mode,
+						effect: { kind, intensity },
+					});
+					renderer.setActive(true);
+					renderer.triggerBurst();
+					renderer.updateAndDraw(0.033);
+					renderer.updateAndDraw(0.033);
+					renderer.dispose();
+				}
+			}
+		}
+	});
+});

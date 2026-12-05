@@ -1,0 +1,491 @@
+<!--
+SPDX-FileCopyrightText: syuilo and misskey-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<template>
+<MkModalWindow
+	ref="dialog"
+	:width="740"
+	:height="660"
+	:withOkButton="false"
+	@close="dialog?.close()"
+	@esc="dialog?.close()"
+	@closed="emit('closed')"
+>
+	<template #header>
+		<i class="ti ti-sparkles" style="margin-right: 6px;"></i>
+		{{ i18n.ts._mediaEffect.editTitle }}
+	</template>
+
+	<div :class="$style.body">
+		<div :class="$style.previewSection">
+			<div :class="$style.previewBox">
+				<video
+					v-if="resolvedPreviewType === 'video' && resolvedPreviewUrl && !useImageForVideo"
+					:src="resolvedPreviewUrl"
+					:class="$style.previewMedia"
+					preload="metadata"
+					muted
+					playsinline
+				></video>
+				<img
+					v-else-if="resolvedPreviewUrl"
+					:src="resolvedPreviewUrl"
+					:class="$style.previewMedia"
+					alt=""
+				/>
+				<div v-else :class="$style.previewEmpty">
+					<i class="ti ti-sparkles"></i>
+				</div>
+				<MkMediaEffectOverlay
+					v-if="draftEffect != null"
+					:class="$style.previewOverlay"
+					:effect="draftEffect"
+					mode="modal"
+					:active="true"
+				/>
+			</div>
+
+			<div :class="$style.statusRow">
+				<span :class="$style.statusSummary">
+					{{ draftSummary }}
+				</span>
+				<span v-if="draftMeta != null" :class="$style.scopeBadge">
+					{{ draftMeta.scope === 'fullscreen' ? i18n.ts._mediaEffect.scopeFullscreen : i18n.ts._mediaEffect.scopeFrame }}
+				</span>
+			</div>
+
+			<div :class="$style.intensityBlock">
+				<div :class="$style.sectionLabel">{{ i18n.ts._mediaEffect.intensity }}</div>
+				<div :class="$style.segmented">
+					<button
+						v-for="level in MEDIA_EFFECT_INTENSITIES"
+						:key="level"
+						type="button"
+						class="_button"
+						:class="[$style.segmentedBtn, { [$style.segmentedActive]: draftIntensity === level }]"
+						:disabled="draftKind == null"
+						@click="draftIntensity = level"
+					>
+						{{ MEDIA_EFFECT_INTENSITY_LABELS[level] }}
+					</button>
+				</div>
+			</div>
+
+			<div :class="$style.notes">
+				<div>{{ i18n.ts._mediaEffect.federationNote }}</div>
+				<div v-if="prefer.s.disableShowingAnimatedImages" :class="$style.warnText">
+					{{ i18n.ts._mediaEffect.animatedImagesDisabledNote }}
+				</div>
+				<MkA to="/media-effects-preview" :class="$style.previewPageLink" @click="dialog?.close()">
+					<i class="ti ti-external-link"></i> {{ i18n.ts._mediaEffect.openPreviewPage }}
+				</MkA>
+			</div>
+		</div>
+
+		<div :class="$style.pickerSection">
+			<div :class="$style.categoryTabs">
+				<button
+					type="button"
+					class="_button"
+					:class="[$style.catTab, { [$style.catTabActive]: activeCategory === 'all' }]"
+					@click="activeCategory = 'all'"
+				>
+					{{ i18n.ts._mediaEffect.allCategories }}
+				</button>
+				<button
+					v-for="cat in MEDIA_EFFECT_CATEGORIES"
+					:key="cat"
+					type="button"
+					class="_button"
+					:class="[$style.catTab, { [$style.catTabActive]: activeCategory === cat }]"
+					@click="activeCategory = cat"
+				>
+					{{ MEDIA_EFFECT_CATEGORY_LABELS[cat] }}
+				</button>
+			</div>
+
+			<div :class="$style.effectGrid">
+				<button
+					type="button"
+					class="_button"
+					:class="[$style.effectChip, { [$style.effectChipActive]: draftKind === null }]"
+					@click="draftKind = null"
+				>
+					<span :class="$style.chipIcon"><i class="ti ti-ban"></i></span>
+					<span :class="$style.chipText">
+						<span :class="$style.chipName">{{ i18n.ts._mediaEffect.none }}</span>
+					</span>
+				</button>
+				<button
+					v-for="ef in filteredEffects"
+					:key="ef.id"
+					type="button"
+					class="_button"
+					:class="[$style.effectChip, { [$style.effectChipActive]: draftKind === ef.id }]"
+					:title="ef.description"
+					@click="draftKind = ef.id"
+				>
+					<span :class="$style.chipIcon">{{ ef.icon }}</span>
+					<span :class="$style.chipText">
+						<span :class="$style.chipName">{{ ef.label }}</span>
+						<span :class="$style.chipDesc">{{ ef.description }}</span>
+					</span>
+				</button>
+			</div>
+		</div>
+	</div>
+
+	<template #footer>
+		<div :class="$style.footer">
+			<MkButton rounded @click="dialog?.close()">{{ i18n.ts.cancel }}</MkButton>
+			<div :class="$style.footerRight">
+				<MkButton v-if="allowApplyAll" rounded @click="submit(true)">
+					<i class="ti ti-sparkles"></i> {{ i18n.ts._mediaEffect.applyAllAttached }}
+				</MkButton>
+				<MkButton primary gradate rounded @click="submit(false)">
+					<i class="ti ti-check"></i> {{ allowApplyAll ? i18n.ts._mediaEffect.applyThisOnly : i18n.ts.save }}
+				</MkButton>
+			</div>
+		</div>
+	</template>
+</MkModalWindow>
+</template>
+
+<script lang="ts" setup>
+import { computed, ref, useTemplateRef } from 'vue';
+import * as Misskey from 'misskey-js';
+import MkModalWindow from '@/components/MkModalWindow.vue';
+import MkButton from '@/components/MkButton.vue';
+import MkMediaEffectOverlay from '@/components/MkMediaEffectOverlay.vue';
+import { i18n } from '@/i18n.js';
+import { prefer } from '@/preferences.js';
+import {
+	MEDIA_EFFECT_CATEGORIES,
+	MEDIA_EFFECT_CATEGORY_LABELS,
+	MEDIA_EFFECT_INTENSITIES,
+	MEDIA_EFFECT_INTENSITY_LABELS,
+	MEDIA_EFFECT_LIST,
+	formatMediaEffectSummary,
+	getMediaEffectMeta,
+	normalizeMediaEffect,
+} from '@/utility/media-effect.js';
+import type {
+	MediaEffectCategory,
+	MediaEffectConfig,
+	MediaEffectIntensity,
+	MediaEffectKind,
+} from '@/utility/media-effect.js';
+
+const props = withDefaults(defineProps<{
+	file?: Misskey.entities.DriveFile | null;
+	previewUrl?: string | null;
+	previewType?: 'image' | 'video';
+	default?: MediaEffectConfig | null;
+	allowApplyAll?: boolean;
+}>(), {
+	file: null,
+	previewUrl: null,
+	previewType: 'image',
+	default: null,
+	allowApplyAll: false,
+});
+
+const emit = defineEmits<{
+	(ev: 'done', payload: { effect: MediaEffectConfig | null; applyAll: boolean }): void;
+	(ev: 'closed'): void;
+}>();
+
+const dialog = useTemplateRef('dialog');
+
+const initial = normalizeMediaEffect(props.default);
+const draftKind = ref<MediaEffectKind | null>(initial?.kind ?? null);
+const draftIntensity = ref<MediaEffectIntensity>(initial?.intensity ?? 'normal');
+const activeCategory = ref<'all' | MediaEffectCategory>('all');
+
+const draftEffect = computed<MediaEffectConfig | null>(() => {
+	if (draftKind.value == null) return null;
+	return {
+		kind: draftKind.value,
+		intensity: draftIntensity.value,
+	};
+});
+
+const draftMeta = computed(() => (
+	draftKind.value != null ? getMediaEffectMeta(draftKind.value) : null
+));
+
+const draftSummary = computed(() => formatMediaEffectSummary(draftEffect.value));
+
+const filteredEffects = computed(() => (
+	activeCategory.value === 'all'
+		? MEDIA_EFFECT_LIST
+		: MEDIA_EFFECT_LIST.filter((item) => item.category === activeCategory.value)
+));
+
+const resolvedPreviewType = computed<'image' | 'video'>(() => {
+	if (props.file != null) {
+		return props.file.type.startsWith('video/') ? 'video' : 'image';
+	}
+	return props.previewType;
+});
+
+const useImageForVideo = computed(() => (
+	props.file != null && props.file.type.startsWith('video/') && props.file.thumbnailUrl != null
+));
+
+const resolvedPreviewUrl = computed<string | null>(() => {
+	if (props.previewUrl != null) return props.previewUrl;
+	if (props.file == null) return null;
+	if (props.file.type.startsWith('video/')) {
+		return props.file.thumbnailUrl ?? props.file.url;
+	}
+	return props.file.url;
+});
+
+function submit(applyAll: boolean) {
+	emit('done', {
+		effect: draftEffect.value,
+		applyAll,
+	});
+	dialog.value?.close();
+}
+</script>
+
+<style lang="scss" module>
+.body {
+	padding: 16px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 16px;
+	align-items: start;
+}
+
+@media (max-width: 680px) {
+	.body {
+		grid-template-columns: 1fr;
+	}
+}
+
+.previewSection {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.previewBox {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 16 / 10;
+	border-radius: 10px;
+	overflow: hidden;
+	background: #0d1017;
+	border: 1px solid var(--MI_THEME-divider);
+}
+
+.previewMedia {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+
+.previewEmpty {
+	width: 100%;
+	height: 100%;
+	display: grid;
+	place-items: center;
+	font-size: 2rem;
+	opacity: 0.4;
+}
+
+.previewOverlay {
+	z-index: 2;
+}
+
+.statusRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 0.85em;
+}
+
+.statusSummary {
+	font-weight: 700;
+}
+
+.scopeBadge {
+	font-size: 0.82em;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var(--MI_THEME-accentedBg);
+	color: var(--MI_THEME-accent);
+	font-weight: 700;
+	flex-shrink: 0;
+}
+
+.intensityBlock {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.sectionLabel {
+	font-size: 0.82em;
+	opacity: 0.75;
+	font-weight: 700;
+}
+
+.segmented {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 4px;
+	padding: 4px;
+	border-radius: 10px;
+	background: var(--MI_THEME-panel);
+	border: 1px solid var(--MI_THEME-divider);
+}
+
+.segmentedBtn {
+	padding: 6px 4px;
+	border-radius: 7px;
+	font-size: 0.85em;
+	font-weight: 600;
+	text-align: center;
+
+	&:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
+	}
+}
+
+.segmentedActive {
+	background: var(--MI_THEME-accent);
+	color: var(--MI_THEME-fgOnAccent);
+}
+
+.notes {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 0.8em;
+	opacity: 0.78;
+}
+
+.warnText {
+	color: var(--MI_THEME-warn);
+	opacity: 1;
+}
+
+.previewPageLink {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 2px;
+	color: var(--MI_THEME-accent);
+	font-weight: 600;
+}
+
+.pickerSection {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+}
+
+.categoryTabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.catTab {
+	font-size: 0.78em;
+	font-weight: 600;
+	padding: 4px 9px;
+	border-radius: 999px;
+	background: var(--MI_THEME-panel);
+	border: 1px solid var(--MI_THEME-divider);
+}
+
+.catTabActive {
+	background: var(--MI_THEME-accentedBg);
+	border-color: var(--MI_THEME-accent);
+	color: var(--MI_THEME-accent);
+}
+
+.effectGrid {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-height: 390px;
+	overflow-y: auto;
+	padding-right: 4px;
+}
+
+.effectChip {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border-radius: 10px;
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-panel);
+	text-align: left;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.effectChipActive {
+	border-color: var(--MI_THEME-accent);
+	background: var(--MI_THEME-accentedBg);
+}
+
+.chipIcon {
+	width: 24px;
+	height: 24px;
+	display: grid;
+	place-items: center;
+	flex-shrink: 0;
+	font-size: 1.05em;
+}
+
+.chipText {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.chipName {
+	font-size: 0.86em;
+	font-weight: 700;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.chipDesc {
+	font-size: 0.75em;
+	opacity: 0.72;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.footer {
+	padding: 12px 16px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.footerRight {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+</style>

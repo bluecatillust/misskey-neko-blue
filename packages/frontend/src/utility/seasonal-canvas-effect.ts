@@ -418,6 +418,7 @@ export class SeasonalCanvasEffect {
 	private elapsed = 0;
 	private lastTimestamp = 0;
 	private raf = 0;
+	private paused = false;
 	private disposed = false;
 
 	/**
@@ -463,6 +464,8 @@ export class SeasonalCanvasEffect {
 			background: 'transparent',
 			pointerEvents: 'none',
 			zIndex: '2147483647',
+			opacity: '1',
+			transition: 'opacity 0.25s ease',
 		});
 
 		return canvas;
@@ -679,7 +682,23 @@ export class SeasonalCanvasEffect {
 				window.cancelAnimationFrame(this.raf);
 				this.raf = 0;
 			}
-		} else if (!this.raf) {
+		} else if (!this.paused && !this.raf) {
+			this.lastTimestamp = window.performance.now();
+			this.raf = window.requestAnimationFrame(this.update);
+		}
+	}
+
+	public setPaused(paused: boolean): void {
+		if (this.disposed || this.paused === paused) return;
+		this.paused = paused;
+		this.canvas.style.opacity = paused ? '0' : '1';
+
+		if (paused) {
+			if (this.raf) {
+				window.cancelAnimationFrame(this.raf);
+				this.raf = 0;
+			}
+		} else if (!this.raf && window.document.visibilityState !== 'hidden') {
 			this.lastTimestamp = window.performance.now();
 			this.raf = window.requestAnimationFrame(this.update);
 		}
@@ -699,7 +718,7 @@ export class SeasonalCanvasEffect {
 			window.cancelAnimationFrame(this.raf);
 			this.raf = 0;
 		}
-		if (window.document.visibilityState !== 'hidden') {
+		if (window.document.visibilityState !== 'hidden' && !this.paused) {
 			this.raf = window.requestAnimationFrame(this.update);
 		}
 

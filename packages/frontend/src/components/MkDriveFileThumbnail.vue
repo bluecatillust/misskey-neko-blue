@@ -39,6 +39,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<i v-else class="ti ti-file" :class="$style.icon"></i>
 
 	<i v-if="isThumbnailAvailable && is === 'video'" class="ti ti-video" :class="$style.iconSub"></i>
+	<div v-if="mediaEffect != null" v-tooltip="mediaEffectTooltip" :class="$style.effectBadge" :title="mediaEffectTooltip">
+		<i class="ti ti-sparkles"></i>
+	</div>
 </div>
 </template>
 
@@ -47,6 +50,7 @@ import { computed } from 'vue';
 import * as Misskey from 'misskey-js';
 import MkImgWithBlurhash from '@/components/MkImgWithBlurhash.vue';
 import { prefer } from '@/preferences.js';
+import { formatMediaEffectTooltip, getDriveFileMediaEffect } from '@/utility/media-effect.js';
 
 const props = defineProps<{
 	file: Misskey.entities.DriveFile;
@@ -83,6 +87,9 @@ const isThumbnailAvailable = computed(() => {
 		? (is.value === 'image' || is.value === 'video')
 		: false;
 });
+
+const mediaEffect = computed(() => getDriveFileMediaEffect(props.file));
+const mediaEffectTooltip = computed(() => formatMediaEffectTooltip(mediaEffect.value));
 </script>
 
 <style lang="scss" module>
@@ -128,5 +135,18 @@ const isThumbnailAvailable = computed(() => {
 
 .thumbnail {
 	width: 100%;
+}
+
+.effectBadge {
+	position: absolute;
+	top: 4px;
+	left: 4px;
+	background-color: rgba(0, 0, 0, 0.65);
+	color: hsl(from var(--MI_THEME-accent) h s calc(l + 10));
+	border-radius: 5px;
+	font-size: 0.75em;
+	line-height: 1;
+	padding: 2px 4px;
+	pointer-events: none;
 }
 </style>

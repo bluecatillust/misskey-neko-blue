@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { MEDIA_EFFECT_INTENSITIES, MEDIA_EFFECT_KINDS } from '@/misc/media-effect.js';
+
 export const packedDriveFileSchema = {
 	type: 'object',
 	properties: {
@@ -69,6 +71,22 @@ export const packedDriveFileSchema = {
 					type: 'string',
 					optional: true, nullable: false,
 					example: 'rgb(40,65,87)',
+				},
+				mediaEffect: {
+					type: 'object',
+					optional: true, nullable: true,
+					properties: {
+						kind: {
+							type: 'string',
+							optional: false, nullable: false,
+							enum: MEDIA_EFFECT_KINDS,
+						},
+						intensity: {
+							type: 'string',
+							optional: false, nullable: false,
+							enum: MEDIA_EFFECT_INTENSITIES,
+						},
+					},
 				},
 			},
 		},

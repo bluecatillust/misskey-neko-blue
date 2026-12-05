@@ -30,6 +30,7 @@ import { updateCurrentAccount } from '@/accounts.js';
 import { unisonReload } from '@/utility/unison-reload.js';
 import { isBirthday } from '@/utility/is-birthday.js';
 import { resolveSeasonalScreenEffect } from '@/utility/seasonal-effect.js';
+import { registerSeasonalScreenEffectController } from '@/utility/seasonal-effect-controller.js';
 
 export async function mainBoot() {
 	const { isClientUpdated, lastVersion } = await common(async () => {
@@ -79,12 +80,14 @@ export async function mainBoot() {
 			});
 			if (effectKind === 'snow') {
 				const SnowfallEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
-				new SnowfallEffect({}).render();
+				const effect = new SnowfallEffect({}).render();
+				registerSeasonalScreenEffectController(effect);
 			} else if (effectKind === 'sakura') {
 				const SakuraEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
-				new SakuraEffect({
+				const effect = new SakuraEffect({
 					sakura: true,
 				}).render();
+				registerSeasonalScreenEffectController(effect);
 			} else if (effectKind != null) {
 				const [
 					{ SeasonalCanvasEffect },
@@ -98,6 +101,7 @@ export async function mainBoot() {
 					isDark: store.s.darkMode,
 				});
 				effect.render();
+				registerSeasonalScreenEffectController(effect);
 				watch(store.r.darkMode, (isDark) => {
 					effect.setDarkMode(isDark);
 				});

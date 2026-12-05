@@ -28,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@transitionend.self="enableTransition = false"
 			@transitioncancel.self="enableTransition = false"
 		>
-			<div :class="[$style.contentWrapper, { [$style.hideForFallback]: hideForFallback }]">
+			<div ref="contentWrapperEl" :class="[$style.contentWrapper, { [$style.hideForFallback]: hideForFallback }]">
 				<div
 					v-if="hide"
 					data-gallery-click-action="hidden"
@@ -79,7 +79,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							:src="content.url"
 							:alt="content.file?.comment ?? undefined"
 							draggable="false"
-							@load="originalContentLoaded = true"
+							@load="onImageLoaded"
 						>
 						<video
 							v-else-if="content.type === 'video'"
@@ -124,10 +124,34 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div v-if="activated && (!originalContentLoaded || (isMediaControlledByMisskey && isMediaPlaying && (!isMediaReady || !isMediaActuallyPlaying)))" :class="$style.loading">
 						<MkLoading/>
 					</div>
+					<div
+						v-if="mediaEffect != null && mediaEffectScope === 'frame'"
+						:class="$style.frameEffectWrapper"
+						:style="frameOverlayStyle"
+					>
+						<MkMediaEffectOverlay
+							ref="frameOverlayEl"
+							:effect="mediaEffect"
+							mode="lightbox"
+							:active="shouldRunMediaEffect"
+							:pausedFade="isZooming"
+							:burstTrigger="burstTrigger"
+						/>
+					</div>
 				</template>
 			</div>
 		</div>
 	</div>
+
+	<MkMediaEffectOverlay
+		v-if="mediaEffect != null && mediaEffectScope === 'fullscreen' && !hide"
+		:class="$style.fullscreenEffectOverlay"
+		:effect="mediaEffect"
+		mode="lightbox"
+		:active="shouldRunMediaEffect"
+		:pausedFade="isZooming"
+		:burstTrigger="burstTrigger"
+	/>
 
 	<div :class="[$style.header, { [$style.infoShowing]: infoShowing && !isZooming }]">
 		<div :class="$style.title" class="_acrylic">
@@ -135,6 +159,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.titleText">
 				<MkCondensedLine :minScale="0.5">{{ content.filename }}</MkCondensedLine>
 			</div>
+			<button
+				v-if="mediaEffect != null && !hide"
+				v-tooltip="mediaEffectToggleTooltip"
+				class="_button"
+				:class="[$style.titleButton, { [$style.effectButtonActive]: isMediaEffectEnabled }]"
+				@click="toggleMediaEffect"
+			><i class="ti ti-sparkles"></i></button>
 			<button class="_button" :class="$style.titleButton" @click="closeThis"><i class="ti ti-x"></i></button>
 		</div>
 	</div>
@@ -149,6 +180,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts">
 import * as Misskey from 'misskey-js';
+import type { MediaEffectConfig } from '@/utility/media-effect.js';
 
 type Size = {
 	width: number;
@@ -169,6 +201,7 @@ export type Content = {
 	height?: number | null;
 	filename?: string | null;
 	file?: Misskey.entities.DriveFile;
+	mediaEffect?: MediaEffectConfig | null;
 	sourceElement?: HTMLElement | null;
 };
 
@@ -214,6 +247,13 @@ import { makeDoubleTapDetector } from '@/utility/double-tap.js';
 import { deviceKind } from '@/utility/device-kind.js';
 import { isTouchUsing } from '@/utility/touch.js';
 import { getFileMenu } from '@/utility/get-file-menu.js';
+import MkMediaEffectOverlay from '@/components/MkMediaEffectOverlay.vue';
+import {
+	formatMediaEffectSummary,
+	getDriveFileMediaEffect,
+	getMediaEffectMeta,
+	normalizeMediaEffect,
+} from '@/utility/media-effect.js';
 
 const props = withDefaults(defineProps<{
 	content: Content;
@@ -240,12 +280,14 @@ const pixelatedZoom = defineModel<boolean>('pixelatedZoom', { required: true });
 
 const rootEl = useTemplateRef('rootEl');
 const mainEl = useTemplateRef('mainEl');
+const contentWrapperEl = useTemplateRef('contentWrapperEl');
 const imageEl = useTemplateRef('imageEl');
 const thumbnailEl = useTemplateRef('thumbnailEl');
 const videoEl = useTemplateRef('videoEl');
 const audioEl = useTemplateRef('audioEl'); // ネイティブUI時
 const audioVisualizer = useTemplateRef<InstanceType<typeof XAudioVisualizer__TypeReferenceOnly>>('audioVisualizer'); // ネイティブUIじゃない場合
 const mediaControl = useTemplateRef<InstanceType<typeof XControl>>('mediaControl');
+const frameOverlayEl = useTemplateRef<InstanceType<typeof MkMediaEffectOverlay>>('frameOverlayEl');
 
 const mediaEl = computed<HTMLVideoElement | HTMLAudioElement | null>(() => {
 	if (props.content.type === 'video') {
@@ -276,6 +318,118 @@ const isMediaReady = computed(() => mediaControl.value?.isReady ?? false);
 const isMediaPlaying = computed(() => mediaControl.value?.isPlaying ?? false);
 const isMediaActuallyPlaying = computed(() => mediaControl.value?.isActuallyPlaying ?? false);
 let canOpenAnimation = false;
+
+const mediaEffect = computed<MediaEffectConfig | null>(() => {
+	if (props.content.type !== 'image' && props.content.type !== 'video') return null;
+	if (props.content.mediaEffect !== undefined) {
+		return normalizeMediaEffect(props.content.mediaEffect);
+	}
+	return getDriveFileMediaEffect(props.content.file);
+});
+
+const mediaEffectScope = computed(() => (
+	mediaEffect.value != null ? getMediaEffectMeta(mediaEffect.value.kind).scope : null
+));
+
+// null = follow prefer.s.disableShowingAnimatedImages; boolean = manual override inside Lightbox
+const manualEffectOverride = ref<boolean | null>(null);
+const isCurrentlyActive = ref(false);
+const burstTrigger = ref(0);
+
+watch(() => props.activated, (activated) => {
+	if (activated) {
+		isCurrentlyActive.value = true;
+	}
+}, { immediate: true });
+
+const isMediaEffectEnabled = computed(() =>
+	manualEffectOverride.value ?? !prefer.s.disableShowingAnimatedImages,
+);
+
+const shouldRunMediaEffect = computed(() =>
+	mediaEffect.value != null &&
+	props.activated &&
+	isCurrentlyActive.value &&
+	!hide.value &&
+	isMediaEffectEnabled.value,
+);
+
+const mediaEffectToggleTooltip = computed(() => {
+	if (mediaEffect.value == null) return '';
+	const summary = formatMediaEffectSummary(mediaEffect.value);
+	return isMediaEffectEnabled.value
+		? `${i18n.ts._mediaEffect.effectOn}: ${summary}`
+		: `${i18n.ts._mediaEffect.effectOff}: ${summary}`;
+});
+
+const frameOverlayStyle = ref<Record<string, string>>({
+	left: '0px',
+	top: '0px',
+	width: '100%',
+	height: '100%',
+});
+
+function updateFrameOverlayRect() {
+	if (mediaEffectScope.value !== 'frame') return;
+	const wrapper = contentWrapperEl.value;
+	if (wrapper == null) return;
+	const cw = wrapper.clientWidth;
+	const ch = wrapper.clientHeight;
+	if (cw <= 0 || ch <= 0) return;
+
+	let mediaW: number | null = null;
+	let mediaH: number | null = null;
+
+	if (props.content.type === 'image') {
+		const img = imageEl.value?.naturalWidth && imageEl.value.naturalHeight
+			? imageEl.value
+			: thumbnailEl.value ?? imageEl.value;
+		mediaW = img?.naturalWidth || props.content.width || null;
+		mediaH = img?.naturalHeight || props.content.height || null;
+	} else if (props.content.type === 'video') {
+		mediaW = videoEl.value?.videoWidth || props.content.width || null;
+		mediaH = videoEl.value?.videoHeight || props.content.height || null;
+	}
+
+	if (mediaW == null || mediaH == null || mediaW <= 0 || mediaH <= 0) {
+		frameOverlayStyle.value = {
+			left: '0px',
+			top: '0px',
+			width: '100%',
+			height: '100%',
+		};
+		return;
+	}
+
+	const scale = Math.min(cw / mediaW, ch / mediaH);
+	const w = mediaW * scale;
+	const h = mediaH * scale;
+	const left = (cw - w) / 2;
+	const top = (ch - h) / 2;
+
+	frameOverlayStyle.value = {
+		left: `${left}px`,
+		top: `${top}px`,
+		width: `${w}px`,
+		height: `${h}px`,
+	};
+	nextTick(() => {
+		frameOverlayEl.value?.resize();
+	});
+}
+
+function toggleMediaEffect() {
+	const next = !isMediaEffectEnabled.value;
+	manualEffectOverride.value = next;
+	if (next && !isZooming.value) {
+		burstTrigger.value++;
+	}
+}
+
+function onImageLoaded() {
+	originalContentLoaded.value = true;
+	updateFrameOverlayRect();
+}
 
 const contentHideFileIcon = computed(() => {
 	switch (props.content.type) {
@@ -312,9 +466,10 @@ function onVideoLoadedMetadata() {
 	originalContentLoaded.value = true;
 
 	// ドライブ上のメタデータが無い場合に限り、動画自体の初期サイズから縦横比を確定させる
-	if (videoAspectRatio.value != null) return;
-	if (videoEl.value == null || videoEl.value.videoWidth === 0 || videoEl.value.videoHeight === 0) return;
-	videoAspectRatio.value = videoEl.value.videoWidth / videoEl.value.videoHeight;
+	if (videoAspectRatio.value == null && videoEl.value != null && videoEl.value.videoWidth > 0 && videoEl.value.videoHeight > 0) {
+		videoAspectRatio.value = videoEl.value.videoWidth / videoEl.value.videoHeight;
+	}
+	updateFrameOverlayRect();
 }
 
 const headerSize = 30;
@@ -1051,10 +1206,18 @@ function openMenu(ev: PointerEvent) {
 }
 
 function onActive() {
+	isCurrentlyActive.value = true;
 	playWhenAvailable();
+	nextTick(() => {
+		updateFrameOverlayRect();
+		if (shouldRunMediaEffect.value && !isZooming.value) {
+			burstTrigger.value++;
+		}
+	});
 }
 
 function onDeactive() {
+	isCurrentlyActive.value = false;
 	if (isZooming.value) {
 		isZooming.value = false;
 		resetToNeutral();
@@ -1064,7 +1227,31 @@ function onDeactive() {
 	}
 }
 
+watch(shouldRunMediaEffect, (running, prevRunning) => {
+	if (running && !prevRunning && !isZooming.value) {
+		nextTick(() => {
+			updateFrameOverlayRect();
+			burstTrigger.value++;
+		});
+	}
+}, { immediate: true });
+
+let contentWrapperResizeObserver: ResizeObserver | null = null;
+watch(contentWrapperEl, (el) => {
+	contentWrapperResizeObserver?.disconnect();
+	contentWrapperResizeObserver = null;
+	if (el != null && typeof ResizeObserver !== 'undefined') {
+		contentWrapperResizeObserver = new ResizeObserver(() => {
+			updateFrameOverlayRect();
+		});
+		contentWrapperResizeObserver.observe(el);
+		updateFrameOverlayRect();
+	}
+}, { immediate: true });
+
 onBeforeUnmount(() => {
+	contentWrapperResizeObserver?.disconnect();
+	contentWrapperResizeObserver = null;
 	if (rafHandle) {
 		window.cancelAnimationFrame(rafHandle);
 	}
@@ -1287,6 +1474,7 @@ defineExpose({
 	right: 0;
 	height: v-bind("footerSize + 'px'");
 	opacity: 0;
+	z-index: 4;
 	transition: opacity 200ms ease, bottom 200ms ease;
 }
 .footer.infoShowing {
@@ -1300,11 +1488,27 @@ defineExpose({
 	right: 0;
 	height: v-bind("headerSize + 'px'");
 	opacity: 0;
+	z-index: 4;
 	transition: opacity 200ms ease, top 200ms ease;
 }
 .header.infoShowing {
 	top: 0px;
 	opacity: 1;
+}
+
+.frameEffectWrapper {
+	position: absolute;
+	pointer-events: none;
+	overflow: hidden;
+	z-index: 2;
+}
+
+.fullscreenEffectOverlay {
+	z-index: 2;
+}
+
+.effectButtonActive {
+	color: var(--MI_THEME-accent);
 }
 
 .title {

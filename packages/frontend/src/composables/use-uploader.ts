@@ -22,6 +22,8 @@ import { isPreviewable, getType } from '@/utility/lightbox.js';
 import { ensureSignin } from '@/i.js';
 import { instance } from '@/instance.js';
 import { CompatibleVideoError, convertCompatibleVideo, isVideoFile } from '@/utility/compatible-video.js';
+import { isMediaEffectSupportedMime } from '@/utility/media-effect.js';
+import type { MediaEffectConfig } from '@/utility/media-effect.js';
 import {
 	isForcedImageCompressionTarget,
 	normalizeDefaultImageCompressionLevel,
@@ -89,6 +91,7 @@ export type UploaderItem = {
 	imageFrameParams: ImageFrameParams | null;
 	isSensitive?: boolean;
 	caption?: string | null;
+	mediaEffect?: MediaEffectConfig | null;
 	abort?: (() => void) | null;
 	abortPreprocess?: (() => void) | null;
 };
@@ -274,6 +277,32 @@ export function useUploader(options: {
 				},
 			});
 
+			if (isMediaEffectSupportedMime(item.file.type)) {
+				menu.push({
+					text: i18n.ts._mediaEffect?.setEffect ?? 'エフェクトを設定',
+					icon: 'ti ti-sparkles',
+					action: async () => {
+						const editableItems = items.value.filter(
+							x => !x.preprocessing && !x.uploading && !x.uploaded && isMediaEffectSupportedMime(x.file.type),
+						);
+						const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkMediaEffectEditWindow.vue').then(x => x.default), {
+							default: item.mediaEffect ?? null,
+							previewUrl: item.objectUrl,
+							previewType: item.file.type.startsWith('video/') ? 'video' : 'image',
+							allowApplyAll: editableItems.length > 1,
+						}, {
+							done: ({ effect, applyAll }: { effect: MediaEffectConfig | null; applyAll: boolean }) => {
+								const targets = applyAll ? editableItems : [item];
+								for (const target of targets) {
+									target.mediaEffect = effect;
+								}
+							},
+							closed: () => dispose(),
+						});
+					},
+				});
+			}
+
 			if (isPreviewable(item.file.type)) {
 				menu.push({
 					text: i18n.ts.preview,
@@ -288,6 +317,7 @@ export function useUploader(options: {
 								thumbnail: item.thumbnail,
 								filename: getUploadName(item),
 								caption: item.caption ?? null,
+								mediaEffect: item.mediaEffect ?? null,
 							}));
 
 						const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkLightbox.vue').then(x => x.default), {
@@ -663,8 +693,20 @@ export function useUploader(options: {
 			item.uploadFailed = true;
 		};
 
-		await filePromise.then((file) => {
-			item.uploaded = file;
+		await filePromise.then(async (file) => {
+			let resolvedFile = file;
+			if (item.mediaEffect !== undefined && isMediaEffectSupportedMime(file.type)) {
+				try {
+					const { misskeyApi } = await import('@/utility/misskey-api.js');
+					resolvedFile = await misskeyApi('drive/files/update', {
+						fileId: file.id,
+						mediaEffect: item.mediaEffect,
+					});
+				} catch (err) {
+					console.error('Failed to apply media effect after upload', err);
+				}
+			}
+			item.uploaded = resolvedFile;
 			item.abort = null;
 			events.emit('itemUploaded', { item });
 		}).catch(err => {

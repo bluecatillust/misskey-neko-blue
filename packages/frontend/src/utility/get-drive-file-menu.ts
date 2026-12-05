@@ -13,7 +13,13 @@ import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { prefer } from '@/preferences.js';
 import { globalEvents } from '@/events.js';
+import { $i } from '@/i.js';
 import { canDetectDriveImage, detectDriveImage } from '@/utility/detect-drive-image.js';
+import {
+	canEditDriveFileMediaEffect,
+	getDriveFileMediaEffect,
+} from '@/utility/media-effect.js';
+import type { MediaEffectConfig } from '@/utility/media-effect.js';
 
 function rename(file: Misskey.entities.DriveFile) {
 	os.inputText({
@@ -42,6 +48,29 @@ async function describe(file: Misskey.entities.DriveFile) {
 				comment: caption.length === 0 ? null : caption,
 			}).then(updated => {
 				globalEvents.emit('driveFilesUpdated', [updated]);
+			});
+		},
+		closed: () => dispose(),
+	});
+}
+
+async function editMediaEffect(file: Misskey.entities.DriveFile) {
+	const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkMediaEffectEditWindow.vue').then(x => x.default), {
+		default: getDriveFileMediaEffect(file),
+		file,
+	}, {
+		done: ({ effect }: { effect: MediaEffectConfig | null }) => {
+			misskeyApi('drive/files/update', {
+				fileId: file.id,
+				mediaEffect: effect,
+			}).then(updated => {
+				globalEvents.emit('driveFilesUpdated', [updated]);
+			}).catch((err: any) => {
+				os.alert({
+					type: 'error',
+					title: i18n.ts.error,
+					text: err?.message ?? String(err),
+				});
 			});
 		},
 		closed: () => dispose(),
@@ -135,6 +164,14 @@ export function getDriveFileMenu(
 		icon: 'ti ti-text-caption',
 		action: () => describe(file),
 	});
+
+	if (canEditDriveFileMediaEffect(file, $i?.id, { allowMissingUserId: true })) {
+		menuItems.push({
+			text: i18n.ts._mediaEffect.setEffect,
+			icon: 'ti ti-sparkles',
+			action: () => { void editMediaEffect(file); },
+		});
+	}
 
 	if (canDetectDriveImage(file)) {
 		menuItems.push({

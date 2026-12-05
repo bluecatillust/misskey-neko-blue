@@ -81,7 +81,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="maxTextLength - textLength < 100" :class="['_acrylic', $style.textCount, { [$style.textOver]: textLength > maxTextLength }]">{{ maxTextLength - textLength }}</div>
 	</div>
 	<input v-show="withHashtags" ref="hashtagsInputEl" v-model="hashtags" :disabled="submitting || posting" :class="$style.hashtags" :placeholder="i18n.ts.hashtags" list="hashtags">
-	<XPostFormAttaches v-model="files" :inert="submitting || posting" @detach="detachFile" @changeSensitive="updateFileSensitive" @changeName="updateFileName"/>
+	<XPostFormAttaches v-model="files" :inert="submitting || posting" @detach="detachFile" @changeSensitive="updateFileSensitive" @changeName="updateFileName" @changeMediaEffect="updateFileMediaEffect"/>
 	<MkInfo v-if="(submitting || posting) && hasVideoAttachment" role="status">{{ i18n.ts._uploader.videoKeepOpen }}</MkInfo>
 	<MkButton v-if="submitting && uploader.items.value.some(item => item.preprocessing || item.uploading)" @click="uploader.abortAll()">{{ i18n.ts.abort }}</MkButton>
 	<div v-if="uploader.items.value.length > 0" style="padding: 12px;">
@@ -124,6 +124,7 @@ import { toASCII } from 'punycode.js';
 import { host, url } from '@@/js/config.js';
 import MkUploaderItems from './MkUploaderItems.vue';
 import { isVideoFile } from '@/utility/compatible-video.js';
+import type { MediaEffectConfig } from '@/utility/media-effect.js';
 import type { ShallowRef } from 'vue';
 import type { PostFormProps } from '@/types/post-form.js';
 import type { MenuItem } from '@/types/menu.js';
@@ -538,6 +539,18 @@ function updateFileSensitive(file: Misskey.entities.DriveFile, isSensitive: bool
 
 function updateFileName(file: Misskey.entities.DriveFile, name: Misskey.entities.DriveFile['name']) {
 	files.value[files.value.findIndex(x => x.id === file.id)].name = name;
+}
+
+function updateFileMediaEffect(file: Misskey.entities.DriveFile, effect: MediaEffectConfig | null) {
+	const idx = files.value.findIndex(x => x.id === file.id);
+	if (idx === -1) return;
+	const nextProperties = { ...files.value[idx].properties };
+	if (effect == null) {
+		delete nextProperties.mediaEffect;
+	} else {
+		nextProperties.mediaEffect = effect;
+	}
+	files.value[idx].properties = nextProperties;
 }
 
 function setVisibility() {

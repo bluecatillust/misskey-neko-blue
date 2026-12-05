@@ -25,6 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.itemBody">
 				<div>
 					<i v-if="displayItem.item.isSensitive" style="color: var(--MI_THEME-warn); margin-right: 0.5em;" class="ti ti-eye-exclamation"></i>
+					<i v-if="displayItem.item.mediaEffect != null" v-tooltip="formatMediaEffectTooltip(displayItem.item.mediaEffect)" style="color: var(--MI_THEME-accent); margin-right: 0.5em;" class="ti ti-sparkles"></i>
 					<MkCondensedLine :minScale="2 / 3">
 						<span>{{ displayItem.nameParts.baseName }}</span>
 						<span v-if="displayItem.nameParts.extension != null" style="opacity: 0.5;">{{ displayItem.nameParts.extension }}</span>
@@ -63,6 +64,7 @@ import { isPreviewable, getType } from '@/utility/lightbox.js';
 import bytes from '@/filters/bytes.js';
 import * as os from '@/os.js';
 import type { Content } from '@/components/MkLightbox.item.vue';
+import { formatMediaEffectTooltip } from '@/utility/media-effect.js';
 
 const props = withDefaults(defineProps<{
 	items: UploaderItem[];
@@ -116,6 +118,7 @@ async function onThumbnailClick(item: UploaderItem, ev: PointerEvent) {
 				url: item.objectUrl,
 				thumbnailUrl: item.thumbnail,
 				filename: getUploadName(item),
+				mediaEffect: item.mediaEffect ?? null,
 			}));
 
 		const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkLightbox.vue').then(x => x.default), {

@@ -47,6 +47,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template #value>{{ file.comment ? file.comment : `(${i18n.ts.none})` }}<i class="ti ti-pencil" :class="$style.kvEditIcon"></i></template>
 				</MkKeyValue>
 			</button>
+			<button v-if="canEditMediaEffect" class="_button" :class="$style.kvEditBtn" @click="editMediaEffect()">
+				<MkKeyValue>
+					<template #key>{{ i18n.ts._mediaEffect.title }}</template>
+					<template #value>{{ mediaEffectSummary }}<i class="ti ti-pencil" :class="$style.kvEditIcon"></i></template>
+				</MkKeyValue>
+			</button>
 			<MkKeyValue :class="$style.fileMetaDataChildren">
 				<template #key>{{ i18n.ts._fileViewer.uploadedAt }}</template>
 				<template #value><MkTime :time="file.createdAt" mode="detail"/></template>
@@ -82,6 +88,13 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { useRouter } from '@/router.js';
 import { selectDriveFolder } from '@/utility/drive.js';
 import { globalEvents } from '@/events.js';
+import { $i } from '@/i.js';
+import {
+	canEditDriveFileMediaEffect,
+	formatMediaEffectSummary,
+	getDriveFileMediaEffect,
+} from '@/utility/media-effect.js';
+import type { MediaEffectConfig } from '@/utility/media-effect.js';
 
 const router = useRouter();
 
@@ -104,6 +117,8 @@ const folderHierarchy = computed(() => {
 	return folderNames;
 });
 const isImage = computed(() => file.value?.type.startsWith('image/'));
+const canEditMediaEffect = computed(() => canEditDriveFileMediaEffect(file.value, $i?.id));
+const mediaEffectSummary = computed(() => formatMediaEffectSummary(getDriveFileMediaEffect(file.value)));
 
 async function _fetch_() {
 	fetching.value = true;
@@ -195,6 +210,34 @@ async function describe() {
 				comment: caption.length === 0 ? null : caption,
 			}).then(async () => {
 				await _fetch_();
+			});
+		},
+		closed: () => dispose(),
+	});
+}
+
+async function editMediaEffect() {
+	if (file.value == null || !canEditMediaEffect.value) return;
+
+	const f = file.value;
+
+	const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkMediaEffectEditWindow.vue').then(x => x.default), {
+		default: getDriveFileMediaEffect(f),
+		file: f,
+	}, {
+		done: ({ effect }: { effect: MediaEffectConfig | null }) => {
+			os.apiWithDialog('drive/files/update', {
+				fileId: f.id,
+				mediaEffect: effect,
+			}).then(async (updated) => {
+				globalEvents.emit('driveFilesUpdated', [updated]);
+				await _fetch_();
+			}).catch((err: any) => {
+				os.alert({
+					type: 'error',
+					title: i18n.ts.error,
+					text: err?.message ?? String(err),
+				});
 			});
 		},
 		closed: () => dispose(),

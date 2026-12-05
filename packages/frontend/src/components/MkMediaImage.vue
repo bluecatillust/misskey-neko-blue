@@ -46,6 +46,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:data-marker="marker"
 		/>
 	</component>
+	<MkMediaEffectOverlay
+		v-if="!hide && mediaEffect != null"
+		:class="$style.effectOverlay"
+		:effect="mediaEffect"
+		mode="timeline"
+		:active="shouldPlayMediaEffect"
+	/>
 	<template v-if="hide">
 		<div :class="$style.hiddenText">
 			<div :class="$style.hiddenTextWrapper">
@@ -59,6 +66,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.indicators">
 			<div v-if="['image/gif', 'image/apng'].includes(image.type)" :class="$style.indicator">GIF</div>
 			<div v-if="image.comment" :class="$style.indicator">ALT</div>
+			<div v-if="mediaEffect != null" v-tooltip="mediaEffectTooltip" :class="[$style.indicator, $style.effectIndicator]" :title="mediaEffectTooltip"><i class="ti ti-sparkles"></i></div>
 			<div v-if="image.isSensitive" :class="$style.indicator" style="color: var(--MI_THEME-warn);" :title="i18n.ts.sensitive"><i class="ti ti-eye-exclamation"></i></div>
 		</div>
 		<button :class="[$style.menu, $style.menuBottom]" class="_button" @click.stop="showMenu"><i class="ti ti-dots" style="vertical-align: middle;" aria-hidden="true"></i></button>
@@ -80,6 +88,8 @@ import { prefer } from '@/preferences.js';
 import { shouldHideFileByDefault, canRevealFile } from '@/utility/sensitive-file.js';
 import { getFileMenu } from '@/utility/get-file-menu.js';
 import { $i } from '@/i.js';
+import MkMediaEffectOverlay from '@/components/MkMediaEffectOverlay.vue';
+import { formatMediaEffectTooltip, getDriveFileMediaEffect } from '@/utility/media-effect.js';
 
 const props = withDefaults(defineProps<{
 	image: Misskey.entities.DriveFile;
@@ -99,6 +109,14 @@ const emit = defineEmits<{
 }>();
 
 const hide = ref(true);
+
+const mediaEffect = computed(() => getDriveFileMediaEffect(props.image));
+const mediaEffectTooltip = computed(() => formatMediaEffectTooltip(mediaEffect.value));
+const shouldPlayMediaEffect = computed(() =>
+	!hide.value &&
+	!prefer.s.disableShowingAnimatedImages &&
+	mediaEffect.value != null,
+);
 
 const isAnimatedImage = computed(() =>
 	['image/gif', 'image/apng'].includes(props.image.type),
@@ -236,6 +254,7 @@ html[data-color-scheme=light] .visible {
 	width: 28px;
 	height: 28px;
 	text-align: center;
+	z-index: 2;
 }
 
 .menuBottom {
@@ -268,6 +287,15 @@ html[data-color-scheme=light] .visible {
 	pointer-events: none;
 	opacity: .5;
 	gap: 6px;
+	z-index: 2;
+}
+
+.effectOverlay {
+	z-index: 1;
+}
+
+.effectIndicator {
+	pointer-events: auto;
 }
 
 .indicator {

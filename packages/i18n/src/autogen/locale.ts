@@ -13793,4 +13793,74 @@ export interface Locale extends ILocale {
          */
         "revokeBypassConfirm": string;
     };
+    "_mediaEffect": {
+        /**
+         * エフェクト
+         */
+        "title": string;
+        /**
+         * エフェクトを設定
+         */
+        "setEffect": string;
+        /**
+         * メディアエフェクトを設定
+         */
+        "editTitle": string;
+        /**
+         * なし
+         */
+        "none": string;
+        /**
+         * エフェクトの強さ
+         */
+        "intensity": string;
+        /**
+         * すべて
+         */
+        "allCategories": string;
+        /**
+         * このファイルに保存
+         */
+        "applyThisOnly": string;
+        /**
+         * 添付すべてに一括適用
+         */
+        "applyAllAttached": string;
+        /**
+         * エフェクト表示中（クリックでOFF）
+         */
+        "effectOn": string;
+        /**
+         * エフェクト停止中（クリックでON）
+         */
+        "effectOff": string;
+        /**
+         * 拡大時: 画面全体
+         */
+        "scopeFullscreen": string;
+        /**
+         * 拡大時: 枠内
+         */
+        "scopeFrame": string;
+        /**
+         * 全エフェクトプレビューを開く
+         */
+        "openPreviewPage": string;
+        /**
+         * メディアエフェクト プレビュー
+         */
+        "previewPageTitle": string;
+        /**
+         * 投稿時の画像・動画に設定できる全15種のエフェクトを、タイムライン表示と拡大表示で事前に試せます。手持ちの画像・動画もブラウザ内だけで確認できます（サーバーへは送信されません）。
+         */
+        "previewPageDescription": string;
+        /**
+         * エフェクトは自サーバー内でのみ表示され、他サーバーへの連合通信には影響しません。
+         */
+        "federationNote": string;
+        /**
+         * 現在「アニメーション画像を再生しない」がONのため、通常タイムラインでは自動再生されません（拡大画面の✨ボタンから手動再生できます）。
+         */
+        "animatedImagesDisabledNote": string;
+    };
 }

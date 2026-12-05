@@ -36,6 +36,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 		>
 			<source :src="video.url">
 		</video>
+		<MkMediaEffectOverlay
+			v-if="mediaEffect != null"
+			:class="$style.effectOverlay"
+			:effect="mediaEffect"
+			mode="timeline"
+			:active="shouldPlayMediaEffect"
+		/>
+		<div v-if="mediaEffect != null" :class="$style.indicators">
+			<div v-tooltip="mediaEffectTooltip" :class="[$style.indicator, $style.effectIndicator]" :title="mediaEffectTooltip"><i class="ti ti-sparkles"></i></div>
+		</div>
 		<div :class="$style.playIconWrapper">
 			<div :class="$style.playIcon">
 				<i class="ti ti-player-play"></i>
@@ -48,7 +58,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import * as Misskey from 'misskey-js';
 import type { MediaComponentExposes } from '@/types/media-component.js';
 import bytes from '@/filters/bytes.js';
@@ -57,6 +67,8 @@ import { prefer } from '@/preferences.js';
 import * as os from '@/os.js';
 import { getFileMenu } from '@/utility/get-file-menu.js';
 import { shouldHideFileByDefault, canRevealFile } from '@/utility/sensitive-file.js';
+import MkMediaEffectOverlay from '@/components/MkMediaEffectOverlay.vue';
+import { formatMediaEffectTooltip, getDriveFileMediaEffect } from '@/utility/media-effect.js';
 
 const props = defineProps<{
 	video: Misskey.entities.DriveFile;
@@ -68,6 +80,14 @@ const emit = defineEmits<{
 
 // eslint-disable-next-line vue/no-setup-props-reactivity-loss
 const hide = ref(shouldHideFileByDefault(props.video));
+
+const mediaEffect = computed(() => getDriveFileMediaEffect(props.video));
+const mediaEffectTooltip = computed(() => formatMediaEffectTooltip(mediaEffect.value));
+const shouldPlayMediaEffect = computed(() =>
+	!hide.value &&
+	!prefer.s.disableShowingAnimatedImages &&
+	mediaEffect.value != null,
+);
 
 async function reveal() {
 	if (!(await canRevealFile(props.video))) {
@@ -167,6 +187,36 @@ defineExpose<MediaComponentExposes>({
 	height: 100%;
 	display: grid;
 	place-items: center;
+	z-index: 2;
+}
+
+.effectOverlay {
+	z-index: 1;
+}
+
+.indicators {
+	display: inline-flex;
+	position: absolute;
+	top: 10px;
+	left: 10px;
+	pointer-events: none;
+	opacity: .5;
+	gap: 6px;
+	z-index: 3;
+}
+
+.indicator {
+	background-color: black;
+	border-radius: 6px;
+	color: hsl(from var(--MI_THEME-accent) h s calc(l + 10));
+	display: inline-block;
+	font-weight: bold;
+	font-size: 0.8em;
+	padding: 2px 5px;
+}
+
+.effectIndicator {
+	pointer-events: auto;
 }
 
 .playIcon {
@@ -193,6 +243,7 @@ defineExpose<MediaComponentExposes>({
 	width: 28px;
 	height: 28px;
 	text-align: center;
+	z-index: 3;
 }
 
 .menuBottom {

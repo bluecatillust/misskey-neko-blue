@@ -54,6 +54,12 @@ import { DI } from '@/di.js';
 import { globalEvents } from '@/events.js';
 import type { Content } from '@/components/MkLightbox.item.vue';
 import { isPreviewable, getType } from '@/utility/lightbox.js';
+import { $i } from '@/i.js';
+import {
+	canEditDriveFileMediaEffect,
+	getDriveFileMediaEffect,
+} from '@/utility/media-effect.js';
+import type { MediaEffectConfig } from '@/utility/media-effect.js';
 
 const props = defineProps<{
 	modelValue: Misskey.entities.DriveFile[];
@@ -67,6 +73,7 @@ const emit = defineEmits<{
 	(ev: 'detach', id: string): void;
 	(ev: 'changeSensitive', file: Misskey.entities.DriveFile, isSensitive: boolean): void;
 	(ev: 'changeName', file: Misskey.entities.DriveFile, newName: string): void;
+	(ev: 'changeMediaEffect', file: Misskey.entities.DriveFile, effect: MediaEffectConfig | null): void;
 }>();
 
 let menuShowing = false;
@@ -151,6 +158,40 @@ async function describe(file: Misskey.entities.DriveFile) {
 	});
 }
 
+async function editMediaEffect(file: Misskey.entities.DriveFile) {
+	if (mock) return;
+
+	const editableFiles = props.modelValue.filter(item => canEditDriveFileMediaEffect(item, $i?.id, { allowMissingUserId: true }));
+	const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkMediaEffectEditWindow.vue').then(x => x.default), {
+		default: getDriveFileMediaEffect(file),
+		file,
+		allowApplyAll: editableFiles.length > 1,
+	}, {
+		done: async ({ effect, applyAll }: { effect: MediaEffectConfig | null; applyAll: boolean }) => {
+			const targets = applyAll ? editableFiles : [file];
+			for (const target of targets) {
+				try {
+					const updated = await misskeyApi('drive/files/update', {
+						fileId: target.id,
+						mediaEffect: effect,
+					});
+					target.properties = updated.properties;
+					globalEvents.emit('driveFilesUpdated', [updated]);
+					emit('changeMediaEffect', target, effect);
+				} catch (err: any) {
+					os.alert({
+						type: 'error',
+						title: i18n.ts.error,
+						text: err?.message ?? String(err),
+					});
+					break;
+				}
+			}
+		},
+		closed: () => dispose(),
+	});
+}
+
 function showFileMenu(file: Misskey.entities.DriveFile, ev: PointerEvent | KeyboardEvent): void {
 	if (menuShowing) return;
 
@@ -169,6 +210,14 @@ function showFileMenu(file: Misskey.entities.DriveFile, ev: PointerEvent | Keybo
 		icon: 'ti ti-text-caption',
 		action: () => { describe(file); },
 	});
+
+	if (canEditDriveFileMediaEffect(file, $i?.id, { allowMissingUserId: true })) {
+		menuItems.push({
+			text: i18n.ts._mediaEffect.setEffect,
+			icon: 'ti ti-sparkles',
+			action: () => { void editMediaEffect(file); },
+		});
+	}
 
 	if (isPreviewable(file.type)) {
 		menuItems.push({

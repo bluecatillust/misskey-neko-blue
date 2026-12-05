@@ -595,6 +595,10 @@ export const ROUTE_DEF = [{
 	component: page(() => import('@/pages/qr.vue')),
 	loginRequired: true,
 }, {
+	path: '/media-effects-preview',
+	component: page(() => import('@/pages/media-effects-preview.vue')),
+	loginRequired: false,
+}, {
 	path: '/debug',
 	component: page(() => import('@/pages/debug.vue')),
 	loginRequired: false,

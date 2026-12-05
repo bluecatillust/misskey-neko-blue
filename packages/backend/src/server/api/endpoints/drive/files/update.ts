@@ -9,6 +9,7 @@ import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
 import { RoleService } from '@/core/RoleService.js';
 import { DriveService } from '@/core/DriveService.js';
+import { MEDIA_EFFECT_INTENSITIES, MEDIA_EFFECT_KINDS } from '@/misc/media-effect.js';
 import { ApiError } from '../../../error.js';
 
 export const meta = {
@@ -50,6 +51,12 @@ export const meta = {
 			code: 'RESTRICTED_BY_ROLE',
 			id: '7f59dccb-f465-75ab-5cf4-3ce44e3282f7',
 		},
+
+		unsupportedMediaEffectFile: {
+			message: 'Media effect can only be set on local image or video files.',
+			code: 'UNSUPPORTED_MEDIA_EFFECT_FILE',
+			id: 'd7a4c6e8-4f2b-4c3e-9a1d-5b8e3f2a1c90',
+		},
 	},
 	res: {
 		type: 'object',
@@ -66,6 +73,15 @@ export const paramDef = {
 		name: { type: 'string' },
 		isSensitive: { type: 'boolean' },
 		comment: { type: 'string', nullable: true, maxLength: 512 },
+		mediaEffect: {
+			type: 'object',
+			nullable: true,
+			properties: {
+				kind: { type: 'string', enum: MEDIA_EFFECT_KINDS },
+				intensity: { type: 'string', enum: MEDIA_EFFECT_INTENSITIES },
+			},
+			required: ['kind', 'intensity'],
+		},
 	},
 	required: ['fileId'],
 } as const;
@@ -89,6 +105,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				throw new ApiError(meta.errors.accessDenied);
 			}
 
+			if (ps.mediaEffect !== undefined && (file.userId !== me.id || file.userHost != null || me.host != null)) {
+				throw new ApiError(meta.errors.accessDenied);
+			}
+
 			let packedFile;
 
 			try {
@@ -97,6 +117,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					name: ps.name,
 					isSensitive: ps.isSensitive,
 					comment: ps.comment,
+					mediaEffect: ps.mediaEffect,
 				}, me);
 			} catch (e) {
 				if (e instanceof DriveService.InvalidFileNameError) {
@@ -105,6 +126,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					throw new ApiError(meta.errors.noSuchFolder);
 				} else if (e instanceof DriveService.CannotUnmarkSensitiveError) {
 					throw new ApiError(meta.errors.restrictedByRole);
+				} else if (e instanceof DriveService.UnsupportedMediaEffectFileError) {
+					throw new ApiError(meta.errors.unsupportedMediaEffectFile);
 				} else {
 					throw e;
 				}

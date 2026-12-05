@@ -27,6 +27,11 @@ function toolsMenuItems(): MenuItem[] {
 		to: '/clicker',
 		text: '🍪👈',
 		icon: 'ti ti-cookie',
+	}, {
+		type: 'link',
+		to: '/media-effects-preview',
+		text: i18n.ts._mediaEffect.previewPageTitle,
+		icon: 'ti ti-sparkles',
 	}];
 
 	if ($i && ($i.isAdmin || $i.policies.canManageCustomEmojis)) {
