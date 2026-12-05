@@ -7,6 +7,7 @@ export const MEDIA_EFFECT_KINDS = [
 	'sparkle',
 	'magic-aura',
 	'hologram',
+	'pink-spotlight',
 	'fireworks',
 	'confetti',
 	'heart-shower',
@@ -18,6 +19,8 @@ export const MEDIA_EFFECT_KINDS = [
 	'speed-lines',
 	'cyber-neon',
 	'lightning',
+	'white-splash',
+	'flash-text',
 	'neko-blue',
 ] as const;
 
@@ -31,30 +34,108 @@ export const MEDIA_EFFECT_INTENSITIES = [
 
 export type MediaEffectIntensity = typeof MEDIA_EFFECT_INTENSITIES[number];
 
+export const MEDIA_EFFECT_TEXT_STYLES = [
+	'pop',
+	'comic',
+	'neon',
+	'horror',
+] as const;
+
+export type MediaEffectTextStyle = typeof MEDIA_EFFECT_TEXT_STYLES[number];
+
+export const MEDIA_EFFECT_TEXT_SPEEDS = [
+	'slow',
+	'normal',
+	'fast',
+] as const;
+
+export type MediaEffectTextSpeed = typeof MEDIA_EFFECT_TEXT_SPEEDS[number];
+
+export const MEDIA_EFFECT_TEXT_SIZES = [
+	'small',
+	'normal',
+	'large',
+] as const;
+
+export type MediaEffectTextSize = typeof MEDIA_EFFECT_TEXT_SIZES[number];
+
+export const MEDIA_EFFECT_TEXT_MAX_LENGTH = 32;
+
 export type DriveFileMediaEffect = {
 	kind: MediaEffectKind;
 	intensity: MediaEffectIntensity;
+	text?: string;
+	textStyle?: MediaEffectTextStyle;
+	textSpeed?: MediaEffectTextSpeed;
+	textSize?: MediaEffectTextSize;
 };
 
 const VALID_KINDS = new Set<string>(MEDIA_EFFECT_KINDS);
 const VALID_INTENSITIES = new Set<string>(MEDIA_EFFECT_INTENSITIES);
+const VALID_TEXT_STYLES = new Set<string>(MEDIA_EFFECT_TEXT_STYLES);
+const VALID_TEXT_SPEEDS = new Set<string>(MEDIA_EFFECT_TEXT_SPEEDS);
+const VALID_TEXT_SIZES = new Set<string>(MEDIA_EFFECT_TEXT_SIZES);
 
 export function isMediaEffectSupportedMime(type: string | null | undefined): boolean {
 	if (typeof type !== 'string') return false;
 	return type.startsWith('image/') || type.startsWith('video/');
 }
 
+export function sanitizeMediaEffectText(value: unknown): string | undefined {
+	if (typeof value !== 'string') return undefined;
+	const cleaned = value
+		// eslint-disable-next-line no-control-regex
+		.replace(/[\u0000-\u001f\u007f]/g, ' ')
+		.trim()
+		.slice(0, MEDIA_EFFECT_TEXT_MAX_LENGTH);
+	return cleaned.length > 0 ? cleaned : undefined;
+}
+
 export function normalizeDriveFileMediaEffect(value: unknown): DriveFileMediaEffect | null {
 	if (value == null || typeof value !== 'object') return null;
-	const raw = value as { kind?: unknown; intensity?: unknown };
+	const raw = value as {
+		kind?: unknown;
+		intensity?: unknown;
+		text?: unknown;
+		textStyle?: unknown;
+		textSpeed?: unknown;
+		textSize?: unknown;
+	};
 	if (typeof raw.kind !== 'string' || !VALID_KINDS.has(raw.kind)) return null;
+	const kind = raw.kind as MediaEffectKind;
 	const intensity: MediaEffectIntensity = typeof raw.intensity === 'string' && VALID_INTENSITIES.has(raw.intensity)
 		? raw.intensity as MediaEffectIntensity
 		: 'normal';
-	return {
-		kind: raw.kind as MediaEffectKind,
+
+	if (kind !== 'flash-text') {
+		return {
+			kind,
+			intensity,
+		};
+	}
+
+	const text = sanitizeMediaEffectText(raw.text);
+	const textStyle: MediaEffectTextStyle = typeof raw.textStyle === 'string' && VALID_TEXT_STYLES.has(raw.textStyle)
+		? raw.textStyle as MediaEffectTextStyle
+		: 'pop';
+	const textSpeed: MediaEffectTextSpeed = typeof raw.textSpeed === 'string' && VALID_TEXT_SPEEDS.has(raw.textSpeed)
+		? raw.textSpeed as MediaEffectTextSpeed
+		: 'normal';
+	const textSize: MediaEffectTextSize = typeof raw.textSize === 'string' && VALID_TEXT_SIZES.has(raw.textSize)
+		? raw.textSize as MediaEffectTextSize
+		: 'normal';
+
+	const result: DriveFileMediaEffect = {
+		kind,
 		intensity,
+		textStyle,
+		textSpeed,
+		textSize,
 	};
+	if (text !== undefined) {
+		result.text = text;
+	}
+	return result;
 }
 
 export function mergeDriveFilePropertiesWithMediaEffect<T extends Record<string, unknown>>(
@@ -65,10 +146,12 @@ export function mergeDriveFilePropertiesWithMediaEffect<T extends Record<string,
 	if (mediaEffect == null) {
 		delete next.mediaEffect;
 	} else {
-		next.mediaEffect = {
-			kind: mediaEffect.kind,
-			intensity: mediaEffect.intensity,
-		};
+		const normalized = normalizeDriveFileMediaEffect(mediaEffect);
+		if (normalized == null) {
+			delete next.mediaEffect;
+		} else {
+			next.mediaEffect = normalized;
+		}
 	}
 	return next as T & { mediaEffect?: DriveFileMediaEffect };
 }

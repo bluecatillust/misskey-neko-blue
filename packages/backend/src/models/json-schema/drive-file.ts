@@ -3,7 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { MEDIA_EFFECT_INTENSITIES, MEDIA_EFFECT_KINDS } from '@/misc/media-effect.js';
+import {
+	MEDIA_EFFECT_INTENSITIES,
+	MEDIA_EFFECT_KINDS,
+	MEDIA_EFFECT_TEXT_MAX_LENGTH,
+	MEDIA_EFFECT_TEXT_SIZES,
+	MEDIA_EFFECT_TEXT_SPEEDS,
+	MEDIA_EFFECT_TEXT_STYLES,
+} from '@/misc/media-effect.js';
 
 export const packedDriveFileSchema = {
 	type: 'object',
@@ -85,6 +92,26 @@ export const packedDriveFileSchema = {
 							type: 'string',
 							optional: false, nullable: false,
 							enum: MEDIA_EFFECT_INTENSITIES,
+						},
+						text: {
+							type: 'string',
+							optional: true, nullable: false,
+							maxLength: MEDIA_EFFECT_TEXT_MAX_LENGTH,
+						},
+						textStyle: {
+							type: 'string',
+							optional: true, nullable: false,
+							enum: MEDIA_EFFECT_TEXT_STYLES,
+						},
+						textSpeed: {
+							type: 'string',
+							optional: true, nullable: false,
+							enum: MEDIA_EFFECT_TEXT_SPEEDS,
+						},
+						textSize: {
+							type: 'string',
+							optional: true, nullable: false,
+							enum: MEDIA_EFFECT_TEXT_SIZES,
 						},
 					},
 				},

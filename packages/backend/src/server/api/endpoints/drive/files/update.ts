@@ -9,7 +9,14 @@ import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
 import { RoleService } from '@/core/RoleService.js';
 import { DriveService } from '@/core/DriveService.js';
-import { MEDIA_EFFECT_INTENSITIES, MEDIA_EFFECT_KINDS } from '@/misc/media-effect.js';
+import {
+	MEDIA_EFFECT_INTENSITIES,
+	MEDIA_EFFECT_KINDS,
+	MEDIA_EFFECT_TEXT_MAX_LENGTH,
+	MEDIA_EFFECT_TEXT_SIZES,
+	MEDIA_EFFECT_TEXT_SPEEDS,
+	MEDIA_EFFECT_TEXT_STYLES,
+} from '@/misc/media-effect.js';
 import { ApiError } from '../../../error.js';
 
 export const meta = {
@@ -79,6 +86,10 @@ export const paramDef = {
 			properties: {
 				kind: { type: 'string', enum: MEDIA_EFFECT_KINDS },
 				intensity: { type: 'string', enum: MEDIA_EFFECT_INTENSITIES },
+				text: { type: 'string', maxLength: MEDIA_EFFECT_TEXT_MAX_LENGTH },
+				textStyle: { type: 'string', enum: MEDIA_EFFECT_TEXT_STYLES },
+				textSpeed: { type: 'string', enum: MEDIA_EFFECT_TEXT_SPEEDS },
+				textSize: { type: 'string', enum: MEDIA_EFFECT_TEXT_SIZES },
 			},
 			required: ['kind', 'intensity'],
 		},

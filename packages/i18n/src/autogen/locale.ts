@@ -13851,7 +13851,7 @@ export interface Locale extends ILocale {
          */
         "previewPageTitle": string;
         /**
-         * 投稿時の画像・動画に設定できる全15種のエフェクトを、タイムライン表示と拡大表示で事前に試せます。手持ちの画像・動画もブラウザ内だけで確認できます（サーバーへは送信されません）。
+         * 投稿時の画像・動画に設定できる全18種のエフェクトを、タイムライン表示と拡大表示で事前に試せます。手持ちの画像・動画もブラウザ内だけで確認できます（サーバーへは送信されません）。
          */
         "previewPageDescription": string;
         /**
@@ -13862,5 +13862,25 @@ export interface Locale extends ILocale {
          * 現在「アニメーション画像を再生しない」がONのため、通常タイムラインでは自動再生されません（拡大画面の✨ボタンから手動再生できます）。
          */
         "animatedImagesDisabledNote": string;
+        /**
+         * 表示する文字（スペース・読点区切りで最大5ワード）
+         */
+        "flashTextLabel": string;
+        /**
+         * 例: かわいい 尊い すき（最大32文字）
+         */
+        "flashTextPlaceholder": string;
+        /**
+         * 文字スタイル
+         */
+        "flashTextStyle": string;
+        /**
+         * 表示速度
+         */
+        "flashTextSpeed": string;
+        /**
+         * 文字の大きさ
+         */
+        "flashTextSize": string;
     };
 }

@@ -30,15 +30,50 @@ describe('media-effect backend helpers', () => {
 	});
 
 	test('normalizes valid effects and rejects unknown kinds', () => {
+		expect(MEDIA_EFFECT_KINDS).toHaveLength(18);
 		for (const kind of MEDIA_EFFECT_KINDS) {
 			for (const intensity of MEDIA_EFFECT_INTENSITIES) {
-				expect(normalizeDriveFileMediaEffect({ kind, intensity })).toEqual({ kind, intensity });
+				if (kind === 'flash-text') {
+					expect(normalizeDriveFileMediaEffect({ kind, intensity })).toEqual({
+						kind,
+						intensity,
+						textStyle: 'pop',
+						textSpeed: 'normal',
+						textSize: 'normal',
+					});
+				} else {
+					expect(normalizeDriveFileMediaEffect({ kind, intensity })).toEqual({ kind, intensity });
+				}
 			}
-			expect(normalizeDriveFileMediaEffect({ kind, intensity: 'unknown' })).toEqual({
-				kind,
-				intensity: 'normal',
-			});
+			const fallback = normalizeDriveFileMediaEffect({ kind, intensity: 'unknown' });
+			expect(fallback?.kind).toBe(kind);
+			expect(fallback?.intensity).toBe('normal');
 		}
+		expect(normalizeDriveFileMediaEffect({
+			kind: 'flash-text',
+			intensity: 'vivid',
+			text: '  かわいい\n尊い\tすき  ',
+			textStyle: 'neon',
+			textSpeed: 'slow',
+			textSize: 'large',
+		})).toEqual({
+			kind: 'flash-text',
+			intensity: 'vivid',
+			text: 'かわいい 尊い すき',
+			textStyle: 'neon',
+			textSpeed: 'slow',
+			textSize: 'large',
+		});
+		// Non-flash-text strips extra text properties
+		expect(normalizeDriveFileMediaEffect({
+			kind: 'white-splash',
+			intensity: 'normal',
+			text: 'ignored',
+			textStyle: 'horror',
+		})).toEqual({
+			kind: 'white-splash',
+			intensity: 'normal',
+		});
 		expect(normalizeDriveFileMediaEffect({ kind: 'invalid', intensity: 'normal' })).toBeNull();
 		expect(normalizeDriveFileMediaEffect(null)).toBeNull();
 	});
@@ -149,6 +184,32 @@ describe('DriveService.updateFile mediaEffect handling', () => {
 				width: 800,
 				height: 600,
 				mediaEffect: { kind: 'neko-blue', intensity: 'vivid' },
+			},
+		});
+
+		await service.updateFile(file, {
+			mediaEffect: {
+				kind: 'flash-text',
+				intensity: 'normal',
+				text: 'かわいい 尊い',
+				textStyle: 'comic',
+				textSpeed: 'fast',
+				textSize: 'small',
+			},
+		}, localOwner);
+
+		expect(driveFilesRepository.update).toHaveBeenLastCalledWith('file-1', {
+			properties: {
+				width: 800,
+				height: 600,
+				mediaEffect: {
+					kind: 'flash-text',
+					intensity: 'normal',
+					text: 'かわいい 尊い',
+					textStyle: 'comic',
+					textSpeed: 'fast',
+					textSize: 'small',
+				},
 			},
 		});
 

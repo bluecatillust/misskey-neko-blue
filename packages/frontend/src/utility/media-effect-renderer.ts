@@ -3,10 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { parseFlashTextWords } from './media-effect.js';
 import type {
 	MediaEffectConfig,
 	MediaEffectIntensity,
 	MediaEffectKind,
+	MediaEffectTextSize,
+	MediaEffectTextSpeed,
+	MediaEffectTextStyle,
 } from './media-effect.js';
 
 export type MediaEffectRenderMode = 'timeline' | 'lightbox' | 'modal';
@@ -97,6 +101,110 @@ type ShootingStarItem = {
 	life: number;
 	base: string;
 	bright: string;
+};
+
+type FlashTextSpeedTuning = {
+	readonly lifeMin: number;
+	readonly lifeSpan: number;
+	readonly intervalMul: number;
+};
+
+const FLASH_TEXT_SPEED_TUNING: Readonly<Record<MediaEffectTextSpeed, FlashTextSpeedTuning>> = {
+	slow: { lifeMin: 1.5, lifeSpan: 0.75, intervalMul: 1.45 },
+	normal: { lifeMin: 0.85, lifeSpan: 0.5, intervalMul: 1.0 },
+	fast: { lifeMin: 0.46, lifeSpan: 0.34, intervalMul: 0.72 },
+};
+
+const FLASH_TEXT_SIZE_MUL: Readonly<Record<MediaEffectTextSize, number>> = {
+	small: 0.52,
+	normal: 0.74,
+	large: 1.02,
+};
+
+type SplashContourNode = {
+	a: number;
+	baseR: number;
+	outR: number;
+};
+
+type SplashTipHighlight = {
+	a: number;
+	rBase: number;
+	rOut: number;
+	size: number;
+};
+
+type SplashContour = {
+	nodes: SplashContourNode[];
+	tipHighlights: SplashTipHighlight[];
+};
+
+type SplashSubBlob = {
+	x: number;
+	y: number;
+	rot: number;
+	contour: SplashContour;
+};
+
+type SplashDroplet = {
+	angle: number;
+	dist: number;
+	r: number;
+	stretch: number;
+	teardrop: boolean;
+};
+
+type WhiteSplashItem = {
+	x: number;
+	y: number;
+	r: number;
+	rot: number;
+	squashY: number;
+	contour: SplashContour;
+	subSplashes: SplashSubBlob[];
+	drops: SplashDroplet[];
+	slideY: number;
+	slideSpd: number;
+	age: number;
+	life: number;
+};
+
+type SpotlightBeam = {
+	anchorX: number;
+	baseAngle: number;
+	amp: number;
+	freq: number;
+	phase: number;
+	spread: number;
+};
+
+type SpotlightCircle = {
+	fx: number;
+	fy: number;
+	px: number;
+	py: number;
+	rFrac: number;
+};
+
+type FlashWordSpark = {
+	ox: number;
+	oy: number;
+	r: number;
+};
+
+type FlashWordItem = {
+	word: string;
+	style: MediaEffectTextStyle;
+	x: number;
+	y: number;
+	fontSize: number;
+	angle: number;
+	c1: string;
+	c2: string;
+	sparks: FlashWordSpark[];
+	seed: number;
+	age: number;
+	life: number;
 };
 
 // ===== Dual-Layer Drawing Primitives (Visible on both Dark and White Backgrounds) =====
@@ -273,6 +381,226 @@ function drawBluePaw(ctx: CanvasRenderingContext2D, r: number): void {
 	ctx.restore();
 }
 
+function buildOrganicSplashContour(r: number, variant: number): SplashContour {
+	const lobeCount = variant === 0 ? 7 : variant === 1 ? 5 : variant === 2 ? 6 : variant === 3 ? 6 : 5;
+	const weights: number[] = [];
+	let wSum = 0;
+	for (let i = 0; i < lobeCount; i++) {
+		const w = 0.72 + Math.random() * 0.65;
+		weights.push(w);
+		wSum += w;
+	}
+	const spans = weights.map(w => (w / wSum) * Math.PI * 2);
+	let cursor = 0;
+	const nodes: SplashContourNode[] = [];
+	const tipHighlights: SplashTipHighlight[] = [];
+
+	for (let i = 0; i < lobeCount; i++) {
+		const span = spans[i];
+		const startA = cursor;
+		const midA = startA + span * 0.5;
+		cursor += span;
+
+		const valleyBase = variant === 2 ? 0.74 : variant === 3 ? 0.62 : 0.67;
+		const valleyR = r * (valleyBase + Math.random() * 0.11);
+		nodes.push({ a: startA, baseR: valleyR, outR: valleyR });
+
+		const isDirectionalFocus = variant === 1 && (i === 0 || i === 1);
+		const isLong = isDirectionalFocus
+			|| (variant === 3 && i % 2 === 0)
+			|| (variant === 0 && (i % 2 === 0 || Math.random() < 0.3))
+			|| (variant === 4 && i % 2 === 0)
+			|| (variant === 2 && i % 3 === 0);
+
+		if (isLong) {
+			const lenMul = isDirectionalFocus
+				? (0.72 + Math.random() * 0.32)
+				: variant === 3
+					? (0.68 + Math.random() * 0.28)
+					: variant === 2
+						? (0.42 + Math.random() * 0.18)
+						: (0.52 + Math.random() * 0.28);
+			const neckHalf = Math.min(span * 0.17, 0.14 + Math.random() * 0.04);
+			const tipHalf = Math.min(span * 0.23, neckHalf * (1.22 + Math.random() * 0.22));
+			const neckR = r * (0.76 + lenMul * 0.28);
+			const tipShoulderR = r * (0.86 + lenMul * 0.46);
+			const tipApexR = r * (0.94 + lenMul * 0.56);
+
+			nodes.push({ a: midA - neckHalf, baseR: r * 0.78, outR: neckR });
+			nodes.push({ a: midA - tipHalf, baseR: r * 0.84, outR: tipShoulderR });
+			nodes.push({ a: midA, baseR: r * 0.9, outR: tipApexR });
+			nodes.push({ a: midA + tipHalf, baseR: r * 0.84, outR: tipShoulderR });
+			nodes.push({ a: midA + neckHalf, baseR: r * 0.78, outR: neckR });
+
+			tipHighlights.push({
+				a: midA - tipHalf * 0.16,
+				rBase: r * 0.78,
+				rOut: tipApexR * 0.84,
+				size: Math.max(2.0, r * (0.085 + Math.random() * 0.045)),
+			});
+		} else {
+			const bumpHalf = span * (0.24 + Math.random() * 0.08);
+			const bumpOut = r * (variant === 2 ? (0.94 + Math.random() * 0.18) : (0.84 + Math.random() * 0.22));
+			nodes.push({ a: midA - bumpHalf, baseR: r * 0.76, outR: bumpOut * 0.94 });
+			nodes.push({ a: midA, baseR: r * 0.82, outR: bumpOut });
+			nodes.push({ a: midA + bumpHalf, baseR: r * 0.76, outR: bumpOut * 0.94 });
+		}
+	}
+
+	return { nodes, tipHighlights };
+}
+
+function traceOrganicSpline(
+	ctx: CanvasRenderingContext2D,
+	nodes: readonly SplashContourNode[],
+	spreadProg: number,
+	squashY = 1,
+): void {
+	const n = nodes.length;
+	if (n < 3) return;
+	const pts: { x: number; y: number }[] = new Array(n);
+	for (let i = 0; i < n; i++) {
+		const nd = nodes[i];
+		const rad = nd.baseR + (nd.outR - nd.baseR) * spreadProg;
+		pts[i] = {
+			x: Math.cos(nd.a) * rad,
+			y: Math.sin(nd.a) * rad * squashY,
+		};
+	}
+	ctx.beginPath();
+	ctx.moveTo(pts[0].x, pts[0].y);
+	for (let i = 0; i < n; i++) {
+		const p0 = pts[(i - 1 + n) % n];
+		const p1 = pts[i];
+		const p2 = pts[(i + 1) % n];
+		const p3 = pts[(i + 2) % n];
+		const cp1x = p1.x + (p2.x - p0.x) / 6;
+		const cp1y = p1.y + (p2.y - p0.y) / 6;
+		const cp2x = p2.x - (p3.x - p1.x) / 6;
+		const cp2y = p2.y - (p3.y - p1.y) / 6;
+		ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+	}
+	ctx.closePath();
+}
+
+function traceTeardrop(ctx: CanvasRenderingContext2D, len: number, rad: number): void {
+	ctx.beginPath();
+	ctx.moveTo(-len * 0.72, 0);
+	ctx.bezierCurveTo(-len * 0.25, -rad * 0.85, len * 0.35, -rad * 1.05, len * 0.48, 0);
+	ctx.bezierCurveTo(len * 0.35, rad * 1.05, -len * 0.25, rad * 0.85, -len * 0.72, 0);
+	ctx.closePath();
+}
+
+function drawWhiteSplash(
+	ctx: CanvasRenderingContext2D,
+	s: WhiteSplashItem,
+	popScale: number,
+	spreadProg: number,
+): void {
+	ctx.save();
+	ctx.translate(s.x, s.y + s.slideY);
+
+	const grad = ctx.createRadialGradient(-s.r * 0.25, -s.r * 0.25, s.r * 0.08, 0, 0, s.r * 1.85);
+	grad.addColorStop(0, '#ffffff');
+	grad.addColorStop(0.64, '#f8fafc');
+	grad.addColorStop(1, '#e4ecf5');
+
+	const outlineColor = 'rgba(115, 134, 158, 0.42)';
+	const shadowColor = 'rgba(82, 102, 128, 0.42)';
+
+	ctx.rotate(s.rot);
+	ctx.scale(popScale, popScale);
+
+	// PASS 1: Outer shadow + outer contour stroke
+	ctx.save();
+	ctx.strokeStyle = outlineColor;
+	ctx.lineJoin = 'round';
+	ctx.lineCap = 'round';
+	ctx.shadowColor = shadowColor;
+	ctx.shadowBlur = 7;
+	ctx.shadowOffsetY = 2;
+	ctx.lineWidth = 2.5 / Math.max(0.4, popScale);
+	traceOrganicSpline(ctx, s.contour.nodes, spreadProg, s.squashY);
+	ctx.stroke();
+
+	for (const sub of s.subSplashes) {
+		ctx.save();
+		ctx.translate(sub.x * (0.55 + 0.45 * spreadProg), sub.y * (0.55 + 0.45 * spreadProg));
+		ctx.rotate(sub.rot);
+		traceOrganicSpline(ctx, sub.contour.nodes, spreadProg, 1);
+		ctx.stroke();
+		ctx.restore();
+	}
+	ctx.restore();
+
+	// PASS 2: Seamless solid liquid fill (zero internal seams)
+	ctx.save();
+	ctx.fillStyle = grad;
+	traceOrganicSpline(ctx, s.contour.nodes, spreadProg, s.squashY);
+	ctx.fill();
+
+	for (const sub of s.subSplashes) {
+		ctx.save();
+		ctx.translate(sub.x * (0.55 + 0.45 * spreadProg), sub.y * (0.55 + 0.45 * spreadProg));
+		ctx.rotate(sub.rot);
+		traceOrganicSpline(ctx, sub.contour.nodes, spreadProg, 1);
+		ctx.fill();
+		ctx.restore();
+	}
+	ctx.restore();
+
+	// PASS 3: Glossy liquid specular highlights + flying droplets
+	ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+	ctx.beginPath();
+	ctx.ellipse(-s.r * 0.22, -s.r * 0.22, s.r * 0.28, s.r * 0.12, -0.62, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.beginPath();
+	ctx.arc(s.r * 0.02, -s.r * 0.36, s.r * 0.075, 0, Math.PI * 2);
+	ctx.fill();
+
+	for (const th of s.contour.tipHighlights) {
+		const rad = th.rBase + (th.rOut - th.rBase) * spreadProg;
+		const hx = Math.cos(th.a) * rad;
+		const hy = Math.sin(th.a) * rad * s.squashY;
+		ctx.beginPath();
+		ctx.ellipse(hx, hy, th.size * 0.65, th.size * 0.38, th.a - 0.5, 0, Math.PI * 2);
+		ctx.fill();
+	}
+
+	for (const drop of s.drops) {
+		const dist = drop.dist * (0.4 + 0.6 * spreadProg);
+		const dx = Math.cos(drop.angle) * dist;
+		const dy = Math.sin(drop.angle) * dist;
+		ctx.save();
+		ctx.translate(dx, dy);
+		ctx.rotate(drop.angle);
+		ctx.shadowColor = 'rgba(82, 102, 128, 0.34)';
+		ctx.shadowBlur = 4;
+		ctx.shadowOffsetY = 1;
+		ctx.fillStyle = grad;
+		ctx.strokeStyle = outlineColor;
+		ctx.lineWidth = 1.25;
+		if (drop.teardrop) {
+			traceTeardrop(ctx, drop.r * 2.7, drop.r);
+		} else {
+			ctx.beginPath();
+			ctx.ellipse(0, 0, drop.r * drop.stretch, drop.r, 0, 0, Math.PI * 2);
+		}
+		ctx.fill();
+		ctx.shadowBlur = 0;
+		ctx.stroke();
+		if (drop.r >= 3.0) {
+			ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+			ctx.beginPath();
+			ctx.arc(drop.teardrop ? drop.r * 0.2 : -drop.r * 0.22, -drop.r * 0.24, drop.r * 0.28, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.restore();
+	}
+
+	ctx.restore();
+}
+
 // ===== Renderer Instance =====
 
 export class MediaEffectCanvasRenderer {
@@ -294,6 +622,10 @@ export class MediaEffectCanvasRenderer {
 	private ripples: RainRippleItem[] = [];
 	private stars: StarItem[] = [];
 	private shoots: ShootingStarItem[] = [];
+	private splashes: WhiteSplashItem[] = [];
+	private spotBeams: SpotlightBeam[] = [];
+	private spotCircles: SpotlightCircle[] = [];
+	private flashWords: FlashWordItem[] = [];
 	private cooldown = 0;
 	private disposed = false;
 
@@ -334,12 +666,24 @@ export class MediaEffectCanvasRenderer {
 	}
 
 	public setEffect(effect: MediaEffectConfig | null): void {
-		const same =
-			(this.effect == null && effect == null) ||
-			(this.effect != null && effect != null && this.effect.kind === effect.kind && this.effect.intensity === effect.intensity);
+		const prev = this.effect;
+		const majorSame =
+			(prev == null && effect == null) ||
+			(prev != null && effect != null && prev.kind === effect.kind && prev.intensity === effect.intensity);
+		const flashOptChanged =
+			prev != null &&
+			effect != null &&
+			effect.kind === 'flash-text' &&
+			(prev.text !== effect.text ||
+				prev.textStyle !== effect.textStyle ||
+				prev.textSpeed !== effect.textSpeed ||
+				prev.textSize !== effect.textSize);
 		this.effect = effect;
-		if (!same) {
+		if (!majorSame) {
 			this.resetState();
+		} else if (flashOptChanged) {
+			this.flashWords = [];
+			this.cooldown = 0.02;
 		}
 		sharedTicker.syncLoop();
 	}
@@ -442,6 +786,18 @@ export class MediaEffectCanvasRenderer {
 		} else if (kind === 'shooting-stars') {
 			this.spawnShootingStar(true);
 			this.spawnShootingStar(true);
+		} else if (kind === 'white-splash') {
+			const n = Math.min(4, Math.max(2, Math.round(2.5 * ic.countMul)));
+			for (let i = 0; i < n; i++) {
+				this.spawnWhiteSplash(
+					w * (0.24 + Math.random() * 0.52),
+					h * (0.22 + Math.random() * 0.54),
+					true,
+				);
+			}
+		} else if (kind === 'flash-text') {
+			this.spawnFlashWord(true);
+			this.spawnFlashWord(true);
 		}
 	}
 
@@ -460,6 +816,10 @@ export class MediaEffectCanvasRenderer {
 		this.ripples = [];
 		this.stars = [];
 		this.shoots = [];
+		this.splashes = [];
+		this.spotBeams = [];
+		this.spotCircles = [];
+		this.flashWords = [];
 		this.cooldown = 0.2;
 
 		if (this.effect == null) {
@@ -762,7 +1122,218 @@ export class MediaEffectCanvasRenderer {
 				}
 				break;
 			}
+			case 'white-splash': {
+				this.cooldown = 0.18;
+				const initCount = this.mode === 'lightbox' ? 3 : 2;
+				for (let i = 0; i < initCount; i++) {
+					const sp = this.spawnWhiteSplash(
+						this.w * (0.14 + Math.random() * 0.72),
+						this.h * (0.14 + Math.random() * 0.7),
+						false,
+					);
+					if (sp != null) sp.age = 0.25 + i * 0.55;
+				}
+				break;
+			}
+			case 'pink-spotlight': {
+				const beamCount = this.effect.intensity === 'subtle' ? 2 : 3;
+				const anchors = beamCount === 2 ? [0.22, 0.78] : [0.16, 0.5, 0.84];
+				for (let i = 0; i < beamCount; i++) {
+					this.spotBeams.push({
+						anchorX: anchors[i],
+						baseAngle: (i - (beamCount - 1) / 2) * 0.26,
+						amp: 0.34 + (i % 2) * 0.14,
+						freq: 0.62 + i * 0.23,
+						phase: i * 2.15 + Math.random() * 0.8,
+						spread: (0.16 + (i % 2) * 0.05) * ic.sizeMul,
+					});
+				}
+				const circleCount = this.effect.intensity === 'vivid' ? 3 : 2;
+				for (let i = 0; i < circleCount; i++) {
+					this.spotCircles.push({
+						fx: 0.48 + i * 0.19,
+						fy: 0.37 + i * 0.22,
+						px: i * 2.1 + 0.4,
+						py: i * 1.6 + 1.2,
+						rFrac: (this.mode === 'lightbox' ? 0.18 : 0.24) * (0.85 + i * 0.14) * ic.sizeMul,
+					});
+				}
+				const dustN = count(this.mode === 'lightbox' ? 42 : 18);
+				for (let i = 0; i < dustN; i++) {
+					this.particles.push({
+						x: Math.random() * this.w,
+						y: Math.random() * this.h,
+						vx: (Math.random() - 0.5) * 14,
+						vy: -(8 + Math.random() * 20),
+						r: (1.6 + Math.random() * (this.mode === 'lightbox' ? 4.2 : 2.8)) * ic.sizeMul,
+						phase: Math.random() * Math.PI * 2,
+						deep: i % 3 === 0,
+					});
+				}
+				break;
+			}
+			case 'flash-text': {
+				this.cooldown = 0.05;
+				this.spawnFlashWord(false);
+				break;
+			}
 		}
+	}
+
+	private spawnWhiteSplash(tx?: number, ty?: number, big = false): WhiteSplashItem | null {
+		if (this.effect == null) return null;
+		const ic = INTENSITY_TUNING[this.effect.intensity];
+		const minDim = Math.min(this.w, this.h);
+		const baseR = minDim * (this.mode === 'lightbox' ? 0.072 : 0.092) * (big ? 1.18 : 0.78 + Math.random() * 0.5) * ic.sizeMul;
+		const r = Math.max(15, Math.min(baseR, minDim * 0.175));
+		const margin = r * 1.5;
+		const x = tx ?? (margin + Math.random() * Math.max(1, this.w - margin * 2));
+		const y = ty ?? (margin + Math.random() * Math.max(1, this.h - margin * 2));
+		const variant = Math.floor(Math.random() * 5);
+
+		const contour = buildOrganicSplashContour(r, variant);
+		const squashY = variant === 1 ? 0.78 : 0.88 + Math.random() * 0.22;
+
+		const subSplashes: SplashSubBlob[] = [];
+		if (variant === 4) {
+			const a = Math.random() * Math.PI * 2;
+			const d = r * (1.25 + Math.random() * 0.45);
+			subSplashes.push({
+				x: Math.cos(a) * d,
+				y: Math.sin(a) * d,
+				rot: Math.random() * Math.PI * 2,
+				contour: buildOrganicSplashContour(r * (0.48 + Math.random() * 0.16), 2),
+			});
+		}
+
+		const drops: SplashDroplet[] = [];
+		const dropCount = variant === 3 ? 10 : 6 + Math.floor(Math.random() * 5);
+		for (let i = 0; i < dropCount; i++) {
+			const angle = variant === 1
+				? ((Math.random() - 0.5) * 1.4 + (i % 4 === 0 ? Math.PI : 0))
+				: Math.random() * Math.PI * 2;
+			drops.push({
+				angle,
+				dist: r * (1.18 + Math.random() * 0.85),
+				r: Math.max(2.1, r * (0.075 + Math.random() * 0.13)),
+				stretch: 1.0 + Math.random() * 0.42,
+				teardrop: i % 2 === 0,
+			});
+		}
+
+		const splash: WhiteSplashItem = {
+			x,
+			y,
+			r,
+			rot: Math.random() * Math.PI * 2,
+			squashY,
+			contour,
+			subSplashes,
+			drops,
+			slideY: 0,
+			slideSpd: (5 + Math.random() * 7) * ic.speedMul,
+			age: 0,
+			life: 2.3 + Math.random() * 1.3,
+		};
+		this.splashes.push(splash);
+		return splash;
+	}
+
+	private getFlashFont(style: MediaEffectTextStyle, size: number): string {
+		if (style === 'horror') {
+			return `700 ${size}px "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", Georgia, serif`;
+		}
+		if (style === 'comic') {
+			return `italic 900 ${size}px "Hiragino Kaku Gothic StdN", "Yu Gothic", "Impact", sans-serif`;
+		}
+		if (style === 'neon') {
+			return `800 ${size}px "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif`;
+		}
+		return `900 ${size}px "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Segoe UI", sans-serif`;
+	}
+
+	private spawnFlashWord(centered = false): void {
+		if (this.effect == null) return;
+		const ic = INTENSITY_TUNING[this.effect.intensity];
+		const style: MediaEffectTextStyle = this.effect.textStyle ?? 'pop';
+		const speedCfg = FLASH_TEXT_SPEED_TUNING[this.effect.textSpeed ?? 'normal'];
+		const sizeMul = FLASH_TEXT_SIZE_MUL[this.effect.textSize ?? 'normal'];
+		const words = parseFlashTextWords(this.effect.text, style);
+		const word = words[Math.floor(Math.random() * words.length)];
+		const minDim = Math.min(this.w, this.h);
+		const baseSize = minDim * (this.mode === 'lightbox' ? 0.095 : 0.125) * (0.82 + Math.random() * 0.36) * ic.sizeMul * sizeMul;
+		const lengthShrink = word.length > 6 ? Math.max(0.54, 6 / word.length) : 1;
+		const fontSize = Math.max(11, Math.min(this.mode === 'lightbox' ? 84 : 48, baseSize * lengthShrink));
+
+		this.ctx.save();
+		this.ctx.font = this.getFlashFont(style, fontSize);
+		const measuredW = Math.min(this.w * 0.84, this.ctx.measureText(word).width + fontSize * 0.5);
+		this.ctx.restore();
+
+		const padX = Math.max(18, measuredW * 0.55);
+		const padY = Math.max(18, fontSize * 0.85);
+		const x = centered
+			? this.w * (0.32 + Math.random() * 0.36)
+			: (padX >= this.w - padX ? this.w * 0.5 : padX + Math.random() * (this.w - padX * 2));
+		const y = centered
+			? this.h * (0.3 + Math.random() * 0.4)
+			: (padY >= this.h - padY ? this.h * 0.5 : padY + Math.random() * (this.h - padY * 2));
+
+		const popPalettes: readonly (readonly [string, string])[] = [
+			['#ff4d94', '#ff99cc'],
+			['#0ea5e9', '#67e8f9'],
+			['#f59e0b', '#fde047'],
+			['#a855f7', '#f0abfc'],
+		];
+		const comicPalettes: readonly (readonly [string, string])[] = [
+			['#ffffff', '#ef4444'],
+			['#fef08a', '#f97316'],
+			['#ffffff', '#111827'],
+		];
+		const neonPalettes: readonly (readonly [string, string])[] = [
+			['#22d3ee', '#0284c7'],
+			['#f472b6', '#db2777'],
+			['#c084fc', '#7e22ce'],
+		];
+		const pal: readonly [string, string] = style === 'pop'
+			? popPalettes[Math.floor(Math.random() * popPalettes.length)]
+			: style === 'comic'
+				? comicPalettes[Math.floor(Math.random() * comicPalettes.length)]
+				: style === 'neon'
+					? neonPalettes[Math.floor(Math.random() * neonPalettes.length)]
+					: ['#dc2626', '#18181b'];
+
+		const angle = style === 'comic'
+			? (Math.random() - 0.5) * 0.42
+			: style === 'horror'
+				? (Math.random() - 0.5) * 0.12
+				: (Math.random() - 0.5) * 0.28;
+
+		const sparks: FlashWordSpark[] = [];
+		if (style === 'pop') {
+			for (let i = 0; i < 4; i++) {
+				sparks.push({
+					ox: (Math.random() - 0.5) * measuredW * 1.15,
+					oy: (Math.random() - 0.5) * fontSize * 1.5,
+					r: 4 + Math.random() * 4.5,
+				});
+			}
+		}
+
+		this.flashWords.push({
+			word,
+			style,
+			x,
+			y,
+			fontSize,
+			angle,
+			c1: pal[0],
+			c2: pal[1],
+			sparks,
+			seed: Math.random() * 100,
+			age: 0,
+			life: speedCfg.lifeMin + Math.random() * speedCfg.lifeSpan,
+		});
 	}
 
 	private spawnFirework(tx?: number, ty?: number, big = false): void {
@@ -883,6 +1454,9 @@ export class MediaEffectCanvasRenderer {
 			case 'speed-lines': this.drawSpeedLines(ctx, w, h, dt, ic); break;
 			case 'cyber-neon': this.drawCyberNeon(ctx, w, h, dt, ic); break;
 			case 'lightning': this.drawLightning(ctx, w, h, dt, ic); break;
+			case 'white-splash': this.drawWhiteSplashEffect(ctx, w, h, dt, ic); break;
+			case 'pink-spotlight': this.drawPinkSpotlight(ctx, w, h, dt, ic); break;
+			case 'flash-text': this.drawFlashText(ctx, w, h, dt, ic); break;
 			case 'neko-blue': this.drawNekoBlue(ctx, w, h, dt, ic); break;
 		}
 
@@ -1603,6 +2177,288 @@ export class MediaEffectCanvasRenderer {
 				ctx.fill();
 			} else {
 				drawSparkleDual(ctx, 0, 0, p.r, '#38bdf8', '#0284c7');
+			}
+			ctx.restore();
+		}
+	}
+
+	private drawWhiteSplashEffect(ctx: CanvasRenderingContext2D, _w: number, _h: number, dt: number, ic: IntensityTuning): void {
+		const maxSplashes = Math.max(3, Math.round((this.mode === 'lightbox' ? 8 : 5) * ic.countMul));
+		this.cooldown -= dt * ic.speedMul;
+		if (this.cooldown <= 0 && this.splashes.length < maxSplashes) {
+			this.spawnWhiteSplash();
+			const baseGap = this.mode === 'lightbox' ? 0.55 : 0.72;
+			this.cooldown = (baseGap / ic.countMul) * (0.65 + Math.random() * 0.7);
+		}
+
+		for (let i = this.splashes.length - 1; i >= 0; i--) {
+			const s = this.splashes[i];
+			s.age += dt;
+			if (s.age >= s.life) {
+				this.splashes.splice(i, 1);
+				continue;
+			}
+			const prog = s.age / s.life;
+			const popT = Math.min(1, s.age / 0.15);
+			const popScale = popT < 0.7
+				? 0.25 + (popT / 0.7) * 0.83
+				: 1.08 - ((popT - 0.7) / 0.3) * 0.08;
+			const spreadProg = 1 - Math.pow(1 - popT, 3);
+			if (s.age > 0.14) {
+				s.slideY += s.slideSpd * dt * (1 - prog * 0.5);
+			}
+			const peakAlpha = 0.66;
+			const alpha = prog < 0.48
+				? peakAlpha * (0.38 + popT * 0.62)
+				: Math.max(0, (1 - (prog - 0.48) / 0.52) * peakAlpha);
+
+			ctx.save();
+			ctx.globalAlpha = alpha;
+			drawWhiteSplash(ctx, s, popScale, spreadProg);
+			ctx.restore();
+		}
+	}
+
+	private drawPinkSpotlight(ctx: CanvasRenderingContext2D, w: number, h: number, dt: number, ic: IntensityTuning): void {
+		const burstBoost = this.burstAge < 0.85 ? (1 - this.burstAge / 0.85) * 0.35 : 0;
+		const diag = Math.hypot(w, h);
+
+		ctx.save();
+		const topWash = ctx.createLinearGradient(0, 0, 0, h * 0.75);
+		topWash.addColorStop(0, `rgba(236, 72, 153, ${Math.min(0.42, (0.2 + burstBoost * 0.4) * ic.alphaMul)})`);
+		topWash.addColorStop(0.55, `rgba(244, 114, 182, ${Math.min(0.18, 0.08 * ic.alphaMul)})`);
+		topWash.addColorStop(1, 'rgba(244, 114, 182, 0)');
+		ctx.fillStyle = topWash;
+		ctx.fillRect(0, 0, w, h);
+
+		for (const b of this.spotBeams) {
+			const sx = w * b.anchorX;
+			const sy = -h * 0.06;
+			const angle = Math.PI * 0.5 + b.baseAngle + Math.sin(this.t * b.freq + b.phase) * b.amp;
+			const beamLen = diag * 1.18;
+			const halfSpread = b.spread;
+			const ex = sx + Math.cos(angle) * beamLen;
+			const ey = sy + Math.sin(angle) * beamLen;
+			const xL = sx + Math.cos(angle - halfSpread) * beamLen;
+			const yL = sy + Math.sin(angle - halfSpread) * beamLen;
+			const xR = sx + Math.cos(angle + halfSpread) * beamLen;
+			const yR = sy + Math.sin(angle + halfSpread) * beamLen;
+
+			const gBase = ctx.createLinearGradient(sx, sy, ex, ey);
+			gBase.addColorStop(0, `rgba(219, 39, 119, ${Math.min(0.62, (0.34 + burstBoost) * ic.alphaMul)})`);
+			gBase.addColorStop(0.45, `rgba(236, 72, 153, ${Math.min(0.42, (0.2 + burstBoost * 0.6) * ic.alphaMul)})`);
+			gBase.addColorStop(0.85, `rgba(244, 114, 182, ${Math.min(0.16, 0.06 * ic.alphaMul)})`);
+			gBase.addColorStop(1, 'rgba(244, 114, 182, 0)');
+			ctx.fillStyle = gBase;
+			ctx.beginPath();
+			ctx.moveTo(sx, sy);
+			ctx.lineTo(xL, yL);
+			ctx.lineTo(xR, yR);
+			ctx.closePath();
+			ctx.fill();
+
+			ctx.save();
+			ctx.globalCompositeOperation = 'lighter';
+			const coreSpread = halfSpread * 0.45;
+			const cxL = sx + Math.cos(angle - coreSpread) * beamLen;
+			const cyL = sy + Math.sin(angle - coreSpread) * beamLen;
+			const cxR = sx + Math.cos(angle + coreSpread) * beamLen;
+			const cyR = sy + Math.sin(angle + coreSpread) * beamLen;
+			const gCore = ctx.createLinearGradient(sx, sy, ex, ey);
+			gCore.addColorStop(0, `rgba(255, 228, 246, ${Math.min(0.55, (0.32 + burstBoost) * ic.alphaMul)})`);
+			gCore.addColorStop(0.5, `rgba(251, 146, 208, ${Math.min(0.28, 0.14 * ic.alphaMul)})`);
+			gCore.addColorStop(1, 'rgba(251, 146, 208, 0)');
+			ctx.fillStyle = gCore;
+			ctx.beginPath();
+			ctx.moveTo(sx, sy);
+			ctx.lineTo(cxL, cyL);
+			ctx.lineTo(cxR, cyR);
+			ctx.closePath();
+			ctx.fill();
+			ctx.restore();
+
+			const lampY = Math.max(4, h * 0.015);
+			const lampR = Math.min(w, h) * 0.075 * ic.sizeMul;
+			const gLamp = ctx.createRadialGradient(sx, lampY, 1, sx, lampY, lampR);
+			gLamp.addColorStop(0, `rgba(255, 255, 255, ${Math.min(0.95, 0.85 * ic.alphaMul)})`);
+			gLamp.addColorStop(0.35, `rgba(244, 114, 182, ${Math.min(0.75, 0.52 * ic.alphaMul)})`);
+			gLamp.addColorStop(1, 'rgba(236, 72, 153, 0)');
+			ctx.fillStyle = gLamp;
+			ctx.beginPath();
+			ctx.arc(sx, lampY, lampR, 0, Math.PI * 2);
+			ctx.fill();
+		}
+
+		const spots: { cx: number; cy: number; r: number }[] = [];
+		for (const sc of this.spotCircles) {
+			const cx = w * (0.5 + 0.32 * Math.sin(this.t * sc.fx + sc.px));
+			const cy = h * (0.52 + 0.28 * Math.cos(this.t * sc.fy + sc.py));
+			const r = Math.min(w, h) * sc.rFrac;
+			spots.push({ cx, cy, r });
+
+			const gPool = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
+			gPool.addColorStop(0, `rgba(255, 218, 240, ${Math.min(0.45, (0.24 + burstBoost * 0.5) * ic.alphaMul)})`);
+			gPool.addColorStop(0.58, `rgba(236, 72, 153, ${Math.min(0.36, (0.2 + burstBoost * 0.4) * ic.alphaMul)})`);
+			gPool.addColorStop(0.84, `rgba(219, 39, 119, ${Math.min(0.26, 0.14 * ic.alphaMul)})`);
+			gPool.addColorStop(1, 'rgba(219, 39, 119, 0)');
+			ctx.fillStyle = gPool;
+			ctx.beginPath();
+			ctx.arc(cx, cy, r, 0, Math.PI * 2);
+			ctx.fill();
+
+			ctx.strokeStyle = `rgba(244, 114, 182, ${Math.min(0.52, 0.3 * ic.alphaMul)})`;
+			ctx.lineWidth = this.mode === 'lightbox' ? 2.2 : 1.5;
+			ctx.beginPath();
+			ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
+			ctx.stroke();
+
+			ctx.save();
+			ctx.globalCompositeOperation = 'lighter';
+			const gInner = ctx.createRadialGradient(cx, cy, 1, cx, cy, r * 0.72);
+			gInner.addColorStop(0, `rgba(255, 232, 248, ${Math.min(0.42, (0.22 + burstBoost * 0.5) * ic.alphaMul)})`);
+			gInner.addColorStop(0.6, `rgba(244, 114, 182, ${Math.min(0.22, 0.11 * ic.alphaMul)})`);
+			gInner.addColorStop(1, 'rgba(244, 114, 182, 0)');
+			ctx.fillStyle = gInner;
+			ctx.beginPath();
+			ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.restore();
+		}
+
+		for (const p of this.particles) {
+			p.x += (p.vx + Math.sin(this.t * 1.3 + p.phase) * 10) * dt * ic.speedMul;
+			p.y += p.vy * dt * ic.speedMul;
+			if (p.y < -12) {
+				p.y = h + 12;
+				p.x = Math.random() * w;
+			}
+			if (p.x < -12) p.x = w + 12;
+			if (p.x > w + 12) p.x = -12;
+
+			let lit = 0.5;
+			for (const sp of spots) {
+				const dist = Math.hypot(p.x - sp.cx, p.y - sp.cy);
+				if (dist < sp.r * 1.15) lit = Math.max(lit, 1.0);
+			}
+			const twinkle = 0.45 + 0.55 * Math.sin(this.t * 3.8 + p.phase);
+			ctx.globalAlpha = Math.min(0.95, twinkle * lit * 0.75 * ic.alphaMul);
+			ctx.fillStyle = p.deep ? '#db2777' : '#f472b6';
+			ctx.beginPath();
+			ctx.arc(p.x, p.y, p.r * 1.15, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.fillStyle = '#fff5fb';
+			ctx.beginPath();
+			ctx.arc(p.x, p.y, p.r * 0.52, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.restore();
+	}
+
+	private drawFlashText(ctx: CanvasRenderingContext2D, _w: number, _h: number, dt: number, ic: IntensityTuning): void {
+		if (this.effect == null) return;
+		const speedCfg = FLASH_TEXT_SPEED_TUNING[this.effect.textSpeed ?? 'normal'];
+		const maxConcurrent = this.effect.intensity === 'subtle' ? 2 : this.effect.intensity === 'vivid' ? 5 : 3;
+		this.cooldown -= dt * ic.speedMul;
+		if (this.cooldown <= 0 && this.flashWords.length < maxConcurrent) {
+			this.spawnFlashWord(false);
+			const baseInterval = (this.effect.intensity === 'subtle' ? 0.58 : this.effect.intensity === 'vivid' ? 0.24 : 0.38) * speedCfg.intervalMul;
+			this.cooldown = baseInterval * (0.7 + Math.random() * 0.65);
+		}
+
+		for (let i = this.flashWords.length - 1; i >= 0; i--) {
+			const item = this.flashWords[i];
+			item.age += dt;
+			if (item.age >= item.life) {
+				this.flashWords.splice(i, 1);
+				continue;
+			}
+			const prog = item.age / item.life;
+			let scale = 1;
+			let alpha = 1;
+			if (prog < 0.14) {
+				const k = prog / 0.14;
+				scale = 0.64 + k * 0.48;
+				alpha = Math.min(1, k * 1.25);
+			} else if (prog < 0.24) {
+				const k = (prog - 0.14) / 0.1;
+				scale = 1.12 - k * 0.12;
+			} else if (prog > 0.68) {
+				const k = (prog - 0.68) / 0.32;
+				alpha = Math.max(0, 1 - k * k);
+				scale = item.style === 'horror' ? 1 + k * 0.06 : 1 - k * 0.12;
+			}
+
+			ctx.save();
+			let jx = 0;
+			let jy = 0;
+			if (item.style === 'horror') {
+				jx = Math.sin(this.t * 52 + item.seed) * 2.2;
+				jy = Math.cos(this.t * 47 + item.seed) * 1.8;
+			}
+			ctx.translate(item.x + jx, item.y + jy);
+			ctx.rotate(item.angle);
+			ctx.scale(scale, scale);
+			ctx.globalAlpha = Math.min(0.98, alpha * Math.min(1.08, ic.alphaMul));
+			ctx.font = this.getFlashFont(item.style, item.fontSize);
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.lineJoin = 'round';
+
+			if (item.style === 'pop') {
+				ctx.shadowColor = 'rgba(219, 39, 119, 0.55)';
+				ctx.shadowBlur = 10;
+				ctx.shadowOffsetY = 3;
+				ctx.strokeStyle = '#ffffff';
+				ctx.lineWidth = Math.max(5, item.fontSize * 0.2);
+				ctx.strokeText(item.word, 0, 0);
+				ctx.shadowBlur = 0;
+				ctx.shadowOffsetY = 0;
+				const tg = ctx.createLinearGradient(0, -item.fontSize * 0.5, 0, item.fontSize * 0.5);
+				tg.addColorStop(0, item.c1);
+				tg.addColorStop(1, item.c2);
+				ctx.fillStyle = tg;
+				ctx.fillText(item.word, 0, 0);
+				for (const sp of item.sparks) {
+					drawSparkleDual(ctx, sp.ox, sp.oy, sp.r * (0.7 + 0.3 * Math.sin(prog * Math.PI)), item.c1, item.c2);
+				}
+			} else if (item.style === 'comic') {
+				ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+				ctx.fillText(item.word, 4, 4);
+				ctx.strokeStyle = '#0f172a';
+				ctx.lineWidth = Math.max(5, item.fontSize * 0.22);
+				ctx.strokeText(item.word, 0, 0);
+				ctx.fillStyle = item.c1;
+				ctx.fillText(item.word, 0, 0);
+				ctx.strokeStyle = item.c2;
+				ctx.lineWidth = Math.max(1.5, item.fontSize * 0.055);
+				ctx.strokeText(item.word, 0, 0);
+			} else if (item.style === 'neon') {
+				ctx.save();
+				ctx.globalAlpha *= 0.55;
+				ctx.fillStyle = '#06b6d4';
+				ctx.fillText(item.word, -2.2, 0);
+				ctx.fillStyle = '#ec4899';
+				ctx.fillText(item.word, 2.2, 0);
+				ctx.restore();
+				ctx.shadowColor = item.c1;
+				ctx.shadowBlur = 16;
+				ctx.strokeStyle = item.c2;
+				ctx.lineWidth = Math.max(3.8, item.fontSize * 0.14);
+				ctx.strokeText(item.word, 0, 0);
+				ctx.shadowBlur = 8;
+				ctx.fillStyle = '#ffffff';
+				ctx.fillText(item.word, 0, 0);
+			} else {
+				ctx.shadowColor = 'rgba(185, 28, 28, 0.85)';
+				ctx.shadowBlur = 14;
+				ctx.strokeStyle = 'rgba(15, 10, 14, 0.92)';
+				ctx.lineWidth = Math.max(3.5, item.fontSize * 0.12);
+				ctx.strokeText(item.word, 0, 0);
+				ctx.fillStyle = '#fef2f2';
+				ctx.fillText(item.word, 0, 0);
+				ctx.shadowBlur = 0;
+				ctx.fillStyle = 'rgba(220, 38, 38, 0.45)';
+				ctx.fillRect(-item.fontSize * 1.4, (Math.sin(item.seed) * 0.3) * item.fontSize, item.fontSize * 2.8, 1.5);
 			}
 			ctx.restore();
 		}

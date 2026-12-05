@@ -9,6 +9,9 @@ import {
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_KINDS,
 	MEDIA_EFFECT_LIST,
+	MEDIA_EFFECT_TEXT_SIZES,
+	MEDIA_EFFECT_TEXT_SPEEDS,
+	MEDIA_EFFECT_TEXT_STYLES,
 	canEditDriveFileMediaEffect,
 	formatMediaEffectSummary,
 	formatMediaEffectTooltip,
@@ -16,6 +19,7 @@ import {
 	getMediaEffectMeta,
 	isMediaEffectSupportedMime,
 	normalizeMediaEffect,
+	parseFlashTextWords,
 } from '@/utility/media-effect.js';
 import {
 	acquireSeasonalEffectPause,
@@ -48,15 +52,18 @@ function createMockContext(): CanvasRenderingContext2D {
 		fillRect: vi.fn(),
 		strokeRect: vi.fn(),
 		clearRect: vi.fn(),
+		fillText: vi.fn(),
+		strokeText: vi.fn(),
+		measureText: vi.fn((text: string) => ({ width: text.length * 16 })),
 		setTransform: vi.fn(),
 		setLineDash: vi.fn(),
 	} as unknown as CanvasRenderingContext2D;
 }
 
 describe('media-effect catalog and helpers', () => {
-	test('exposes all 15 effects across 5 categories with valid metadata', () => {
-		expect(MEDIA_EFFECT_KINDS).toHaveLength(15);
-		expect(MEDIA_EFFECT_LIST).toHaveLength(15);
+	test('exposes all 18 effects across 5 categories with valid metadata', () => {
+		expect(MEDIA_EFFECT_KINDS).toHaveLength(18);
+		expect(MEDIA_EFFECT_LIST).toHaveLength(18);
 		expect(MEDIA_EFFECT_CATEGORIES).toHaveLength(5);
 
 		const categories = new Set(MEDIA_EFFECT_LIST.map((item) => item.category));
@@ -99,6 +106,33 @@ describe('media-effect catalog and helpers', () => {
 		expect(formatMediaEffectSummary(valid)).toContain('派手');
 		expect(formatMediaEffectTooltip(valid)).toContain('エフェクト:');
 
+		const flash = getDriveFileMediaEffect({
+			type: 'image/png',
+			properties: {
+				mediaEffect: {
+					kind: 'flash-text',
+					intensity: 'normal',
+					text: 'かわいい 尊い すき',
+					textStyle: 'comic',
+					textSpeed: 'slow',
+					textSize: 'small',
+				},
+			},
+		});
+		expect(flash).toEqual({
+			kind: 'flash-text',
+			intensity: 'normal',
+			text: 'かわいい 尊い すき',
+			textStyle: 'comic',
+			textSpeed: 'slow',
+			textSize: 'small',
+		});
+		expect(formatMediaEffectSummary(flash)).toContain('フラッシュ文字');
+		expect(formatMediaEffectSummary(flash)).toContain('コミック');
+
+		expect(parseFlashTextWords('かわいい、尊い　すき,最高 推し 余分', 'pop')).toEqual(['かわいい', '尊い', 'すき', '最高', '推し']);
+		expect(parseFlashTextWords('', 'horror')).toEqual(['みて…', 'ここにいる']);
+
 		expect(getDriveFileMediaEffect({
 			type: 'audio/mpeg',
 			properties: { mediaEffect: { kind: 'sparkle', intensity: 'normal' } },
@@ -134,7 +168,7 @@ describe('seasonal-effect-controller pause ref-counting', () => {
 });
 
 describe('MediaEffectCanvasRenderer lifecycle', () => {
-	test('renders all 15 effects across timeline/lightbox/modal modes and all 3 intensities without throwing', () => {
+	test('renders all 18 effects across timeline/lightbox/modal modes and all 3 intensities without throwing', () => {
 		for (const mode of ['timeline', 'lightbox', 'modal'] as const) {
 			for (const kind of MEDIA_EFFECT_KINDS) {
 				for (const intensity of MEDIA_EFFECT_INTENSITIES) {
@@ -151,12 +185,24 @@ describe('MediaEffectCanvasRenderer lifecycle', () => {
 
 					const renderer = new MediaEffectCanvasRenderer(canvas, {
 						mode,
-						effect: { kind, intensity },
+						effect: kind === 'flash-text'
+							? { kind, intensity, text: 'テスト 確認 ★', textStyle: 'pop', textSpeed: 'normal', textSize: 'normal' }
+							: { kind, intensity },
 					});
 					renderer.setActive(true);
 					renderer.triggerBurst();
 					renderer.updateAndDraw(0.033);
 					renderer.updateAndDraw(0.033);
+					if (kind === 'flash-text') {
+						for (const textStyle of MEDIA_EFFECT_TEXT_STYLES) {
+							for (const textSpeed of MEDIA_EFFECT_TEXT_SPEEDS) {
+								for (const textSize of MEDIA_EFFECT_TEXT_SIZES) {
+									renderer.setEffect({ kind, intensity, text: 'テスト ★', textStyle, textSpeed, textSize });
+									renderer.updateAndDraw(0.05);
+								}
+							}
+						}
+					}
 					renderer.dispose();
 				}
 			}

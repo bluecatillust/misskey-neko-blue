@@ -47,11 +47,76 @@ SPDX-License-Identifier: AGPL-3.0-only
 								タイムライン再生: {{ previewAnimate ? 'ON' : 'OFF' }}
 							</button>
 						</div>
+
+						<div v-if="selectedKind === 'flash-text'" :class="$style.flashOptionsBox">
+							<div :class="$style.flashOptionsLabel">{{ i18n.ts._mediaEffect.flashTextLabel }}</div>
+							<input
+								v-model="flashText"
+								type="text"
+								:maxlength="MEDIA_EFFECT_TEXT_MAX_LENGTH"
+								:placeholder="i18n.ts._mediaEffect.flashTextPlaceholder"
+								:class="$style.textInput"
+							/>
+							<div :class="$style.presetChips">
+								<button
+									v-for="preset in FLASH_TEXT_PRESET_EXAMPLES"
+									:key="preset.label"
+									type="button"
+									class="_button"
+									:class="$style.presetChip"
+									@click="applyFlashPreset(preset.text, preset.style)"
+								>
+									{{ preset.label }}
+								</button>
+							</div>
+
+							<div :class="$style.flashOptionsLabel">{{ i18n.ts._mediaEffect.flashTextStyle }}</div>
+							<div :class="$style.styleGrid">
+								<button
+									v-for="st in MEDIA_EFFECT_TEXT_STYLES"
+									:key="st"
+									type="button"
+									class="_button"
+									:class="[$style.styleBtn, { [$style.segmentedActive]: flashTextStyle === st }]"
+									@click="flashTextStyle = st"
+								>
+									{{ MEDIA_EFFECT_TEXT_STYLE_ICONS[st] }} {{ MEDIA_EFFECT_TEXT_STYLE_LABELS[st] }}
+								</button>
+							</div>
+
+							<div :class="$style.flashOptionsLabel">{{ i18n.ts._mediaEffect.flashTextSpeed }}</div>
+							<div :class="$style.segmented">
+								<button
+									v-for="spd in MEDIA_EFFECT_TEXT_SPEEDS"
+									:key="spd"
+									type="button"
+									class="_button"
+									:class="[$style.segmentedBtn, { [$style.segmentedActive]: flashTextSpeed === spd }]"
+									@click="flashTextSpeed = spd"
+								>
+									{{ MEDIA_EFFECT_TEXT_SPEED_LABELS[spd] }}
+								</button>
+							</div>
+
+							<div :class="$style.flashOptionsLabel">{{ i18n.ts._mediaEffect.flashTextSize }}</div>
+							<div :class="$style.segmented">
+								<button
+									v-for="sz in MEDIA_EFFECT_TEXT_SIZES"
+									:key="sz"
+									type="button"
+									class="_button"
+									:class="[$style.segmentedBtn, { [$style.segmentedActive]: flashTextSize === sz }]"
+									@click="flashTextSize = sz"
+								>
+									{{ MEDIA_EFFECT_TEXT_SIZE_LABELS[sz] }}
+								</button>
+							</div>
+						</div>
 					</div>
 
 					<div class="_panel" :class="$style.card">
 						<div :class="$style.cardTitle">
-							<span>エフェクト一覧（全15種）</span>
+							<span>エフェクト一覧（全18種）</span>
 							<button
 								type="button"
 								class="_button"
@@ -322,20 +387,33 @@ import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { definePage } from '@/page.js';
 import {
+	FLASH_TEXT_PRESET_EXAMPLES,
 	MEDIA_EFFECT_CATEGORIES,
 	MEDIA_EFFECT_CATEGORY_LABELS,
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_INTENSITY_LABELS,
 	MEDIA_EFFECT_LIST,
+	MEDIA_EFFECT_TEXT_MAX_LENGTH,
+	MEDIA_EFFECT_TEXT_SIZES,
+	MEDIA_EFFECT_TEXT_SIZE_LABELS,
+	MEDIA_EFFECT_TEXT_SPEEDS,
+	MEDIA_EFFECT_TEXT_SPEED_LABELS,
+	MEDIA_EFFECT_TEXT_STYLES,
+	MEDIA_EFFECT_TEXT_STYLE_ICONS,
+	MEDIA_EFFECT_TEXT_STYLE_LABELS,
 	formatMediaEffectSummary,
 	formatMediaEffectTooltip,
 	getMediaEffectMeta,
+	normalizeMediaEffect,
 } from '@/utility/media-effect.js';
 import type {
 	MediaEffectCategory,
 	MediaEffectConfig,
 	MediaEffectIntensity,
 	MediaEffectKind,
+	MediaEffectTextSize,
+	MediaEffectTextSpeed,
+	MediaEffectTextStyle,
 } from '@/utility/media-effect.js';
 
 definePage(() => ({
@@ -492,6 +570,10 @@ function sampleUrl(id: SampleTheme): string {
 const fileInputEl = useTemplateRef('fileInputEl');
 const selectedKind = ref<MediaEffectKind | null>('sparkle');
 const intensity = ref<MediaEffectIntensity>('normal');
+const flashText = ref<string>('かわいい 尊い すき');
+const flashTextStyle = ref<MediaEffectTextStyle>('pop');
+const flashTextSpeed = ref<MediaEffectTextSpeed>('normal');
+const flashTextSize = ref<MediaEffectTextSize>('normal');
 const activeCategory = ref<'all' | MediaEffectCategory>('all');
 const previewAnimate = ref(!prefer.s.disableShowingAnimatedImages);
 const selectedSampleId = ref<SampleTheme>('night');
@@ -502,19 +584,36 @@ const dragOver = ref(false);
 const nsfwRevealed = ref(false);
 
 const gridKinds = ref<(MediaEffectKind | null)[]>([
-	'sakura-storm',
-	'hologram',
-	'fireworks',
+	'white-splash',
+	'pink-spotlight',
+	'flash-text',
 	'neko-blue',
 ]);
 
-const currentEffect = computed<MediaEffectConfig | null>(() => {
-	if (selectedKind.value == null) return null;
+function buildEffectConfig(kind: MediaEffectKind | null): MediaEffectConfig | null {
+	if (kind == null) return null;
+	if (kind === 'flash-text') {
+		return normalizeMediaEffect({
+			kind,
+			intensity: intensity.value,
+			text: flashText.value,
+			textStyle: flashTextStyle.value,
+			textSpeed: flashTextSpeed.value,
+			textSize: flashTextSize.value,
+		});
+	}
 	return {
-		kind: selectedKind.value,
+		kind,
 		intensity: intensity.value,
 	};
-});
+}
+
+const currentEffect = computed<MediaEffectConfig | null>(() => buildEffectConfig(selectedKind.value));
+
+function applyFlashPreset(text: string, style: MediaEffectTextStyle) {
+	flashText.value = text;
+	flashTextStyle.value = style;
+}
 
 const filteredEffects = computed(() => (
 	activeCategory.value === 'all'
@@ -534,11 +633,11 @@ const currentStatusLabel = computed(() => {
 });
 
 const gridItems = computed(() => {
-	const srcs = [sampleUrl('sky'), sampleUrl('light-art'), sampleUrl('night'), sampleUrl('sunset')];
+	const srcs = [sampleUrl('night'), sampleUrl('light-art'), sampleUrl('sky'), sampleUrl('sunset')];
 	return gridKinds.value.map((kind, i) => ({
 		id: `grid-${i}`,
 		src: srcs[i],
-		effect: kind != null ? { kind, intensity: intensity.value } as MediaEffectConfig : null,
+		effect: buildEffectConfig(kind),
 	}));
 });
 
@@ -1053,5 +1152,65 @@ onBeforeUnmount(() => {
 	backdrop-filter: blur(18px);
 	color: #fff;
 	font-size: 0.85em;
+}
+
+.flashOptionsBox {
+	margin-top: 10px;
+	padding: 10px;
+	border-radius: 10px;
+	background: var(--MI_THEME-bg);
+	border: 1px solid var(--MI_THEME-divider);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.flashOptionsLabel {
+	font-size: 0.78em;
+	font-weight: 700;
+	opacity: 0.78;
+}
+
+.textInput {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 7px 10px;
+	border-radius: 8px;
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-panel);
+	color: var(--MI_THEME-fg);
+	font: inherit;
+	font-size: 0.85em;
+}
+
+.presetChips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.presetChip {
+	font-size: 0.72em;
+	font-weight: 600;
+	padding: 3px 7px;
+	border-radius: 999px;
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-panel);
+}
+
+.styleGrid {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	gap: 4px;
+}
+
+.styleBtn {
+	padding: 5px 6px;
+	border-radius: 7px;
+	font-size: 0.78em;
+	font-weight: 700;
+	text-align: center;
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-panel);
 }
 </style>

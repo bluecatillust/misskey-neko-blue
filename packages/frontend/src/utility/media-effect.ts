@@ -9,6 +9,7 @@ export const MEDIA_EFFECT_KINDS = [
 	'sparkle',
 	'magic-aura',
 	'hologram',
+	'pink-spotlight',
 	'fireworks',
 	'confetti',
 	'heart-shower',
@@ -20,6 +21,8 @@ export const MEDIA_EFFECT_KINDS = [
 	'speed-lines',
 	'cyber-neon',
 	'lightning',
+	'white-splash',
+	'flash-text',
 	'neko-blue',
 ] as const;
 
@@ -32,6 +35,33 @@ export const MEDIA_EFFECT_INTENSITIES = [
 ] as const;
 
 export type MediaEffectIntensity = typeof MEDIA_EFFECT_INTENSITIES[number];
+
+export const MEDIA_EFFECT_TEXT_STYLES = [
+	'pop',
+	'comic',
+	'neon',
+	'horror',
+] as const;
+
+export type MediaEffectTextStyle = typeof MEDIA_EFFECT_TEXT_STYLES[number];
+
+export const MEDIA_EFFECT_TEXT_SPEEDS = [
+	'slow',
+	'normal',
+	'fast',
+] as const;
+
+export type MediaEffectTextSpeed = typeof MEDIA_EFFECT_TEXT_SPEEDS[number];
+
+export const MEDIA_EFFECT_TEXT_SIZES = [
+	'small',
+	'normal',
+	'large',
+] as const;
+
+export type MediaEffectTextSize = typeof MEDIA_EFFECT_TEXT_SIZES[number];
+
+export const MEDIA_EFFECT_TEXT_MAX_LENGTH = 32;
 
 export const MEDIA_EFFECT_CATEGORIES = [
 	'light',
@@ -48,6 +78,10 @@ export type MediaEffectScope = 'frame' | 'fullscreen';
 export type MediaEffectConfig = {
 	kind: MediaEffectKind;
 	intensity: MediaEffectIntensity;
+	text?: string;
+	textStyle?: MediaEffectTextStyle;
+	textSpeed?: MediaEffectTextSpeed;
+	textSize?: MediaEffectTextSize;
 };
 
 export type MediaEffectMeta = {
@@ -73,10 +107,55 @@ export const MEDIA_EFFECT_INTENSITY_LABELS: Readonly<Record<MediaEffectIntensity
 	vivid: '派手',
 };
 
+export const MEDIA_EFFECT_TEXT_STYLE_LABELS: Readonly<Record<MediaEffectTextStyle, string>> = {
+	pop: 'ポップ',
+	comic: 'コミック',
+	neon: 'ネオン',
+	horror: 'ホラー',
+};
+
+export const MEDIA_EFFECT_TEXT_STYLE_ICONS: Readonly<Record<MediaEffectTextStyle, string>> = {
+	pop: '🎀',
+	comic: '💥',
+	neon: '⚡',
+	horror: '🕯️',
+};
+
+export const MEDIA_EFFECT_TEXT_SPEED_LABELS: Readonly<Record<MediaEffectTextSpeed, string>> = {
+	slow: 'ゆっくり',
+	normal: 'ふつう',
+	fast: 'はやい',
+};
+
+export const MEDIA_EFFECT_TEXT_SIZE_LABELS: Readonly<Record<MediaEffectTextSize, string>> = {
+	small: '小さめ',
+	normal: 'ふつう',
+	large: '大きめ',
+};
+
+export const FLASH_TEXT_FALLBACKS: Readonly<Record<MediaEffectTextStyle, readonly string[]>> = {
+	pop: ['かわいい', '尊い', 'すき'],
+	comic: ['ドドド', 'バンッ', 'ゴゴゴ'],
+	neon: ['LIVE!', 'SPARKLE', '★'],
+	horror: ['みて…', 'ここにいる'],
+};
+
+export const FLASH_TEXT_PRESET_EXAMPLES: readonly {
+	readonly label: string;
+	readonly text: string;
+	readonly style: MediaEffectTextStyle;
+}[] = [
+	{ label: 'かわいい 尊い すき', text: 'かわいい 尊い すき', style: 'pop' },
+	{ label: 'ドドド バンッ ゴゴゴ', text: 'ドドド バンッ ゴゴゴ', style: 'comic' },
+	{ label: 'LIVE! SPARKLE ★', text: 'LIVE! SPARKLE ★', style: 'neon' },
+	{ label: 'みて… ここにいる', text: 'みて… ここにいる', style: 'horror' },
+];
+
 export const MEDIA_EFFECT_LIST: readonly MediaEffectMeta[] = [
 	{ id: 'sparkle', category: 'light', icon: '✨', scope: 'fullscreen', label: 'スパークル星屑', description: '強い十字光芒と多色の星屑が舞う万能演出' },
 	{ id: 'magic-aura', category: 'light', icon: '🪄', scope: 'fullscreen', label: '魔法の粒子', description: '螺旋状に昇る発光粒子と淡い魔法オーラ' },
 	{ id: 'hologram', category: 'light', icon: '🌈', scope: 'frame', label: 'ホログラム光沢', description: 'トレカのように斜めに走る虹色プリズム反射' },
+	{ id: 'pink-spotlight', category: 'light', icon: '🩷', scope: 'fullscreen', label: 'ピンクスポットライト', description: '揺れるピンクの光束ビームと動く丸スポット光のステージ演出' },
 
 	{ id: 'fireworks', category: 'celebration', icon: '🎆', scope: 'fullscreen', label: '大輪花火', description: '打ち上げ＆多層に咲く鮮やかなメイン花火' },
 	{ id: 'confetti', category: 'celebration', icon: '🎉', scope: 'fullscreen', label: 'クラッカー紙吹雪', description: '左右から弾け飛ぶ3D回転リボン＆紙吹雪' },
@@ -91,6 +170,8 @@ export const MEDIA_EFFECT_LIST: readonly MediaEffectMeta[] = [
 	{ id: 'speed-lines', category: 'comic', icon: '💥', scope: 'frame', label: '集中線・スピード線', description: '中央を抜いて周囲から脈打つ漫画風集中線' },
 	{ id: 'cyber-neon', category: 'comic', icon: '⚡', scope: 'frame', label: 'サイバー・ネオン', description: 'ネオン枠・デジタル粒子・走査パルス演出' },
 	{ id: 'lightning', category: 'comic', icon: '🌩️', scope: 'frame', label: '雷撃・サンダー', description: '縁を走る分岐稲妻アークと青白い電撃火花' },
+	{ id: 'white-splash', category: 'comic', icon: '💦', scope: 'frame', label: 'ホワイトスプラッシュ', description: '複数の白いインク飛沫が弾け、半透明でゆっくり消える演出' },
+	{ id: 'flash-text', category: 'comic', icon: '💬', scope: 'frame', label: 'フラッシュ文字', description: '指定した文字（最大5ワード）が4スタイルでランダム出現' },
 
 	{ id: 'neko-blue', category: 'neko', icon: '🐾', scope: 'fullscreen', label: 'neko.blue アクア肉球', description: '澄んだ青い光・水泡・光る肉球の独自演出' },
 ];
@@ -101,6 +182,34 @@ const MEDIA_EFFECT_MAP = new Map<MediaEffectKind, MediaEffectMeta>(
 
 const VALID_KINDS = new Set<string>(MEDIA_EFFECT_KINDS);
 const VALID_INTENSITIES = new Set<string>(MEDIA_EFFECT_INTENSITIES);
+const VALID_TEXT_STYLES = new Set<string>(MEDIA_EFFECT_TEXT_STYLES);
+const VALID_TEXT_SPEEDS = new Set<string>(MEDIA_EFFECT_TEXT_SPEEDS);
+const VALID_TEXT_SIZES = new Set<string>(MEDIA_EFFECT_TEXT_SIZES);
+
+export function sanitizeMediaEffectText(value: unknown): string | undefined {
+	if (typeof value !== 'string') return undefined;
+	let cleaned = '';
+	for (const ch of value) {
+		const code = ch.charCodeAt(0);
+		cleaned += (code < 0x20 || code === 0x7f) ? ' ' : ch;
+	}
+	const trimmed = cleaned.trim().slice(0, MEDIA_EFFECT_TEXT_MAX_LENGTH);
+	return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export function parseFlashTextWords(
+	rawText: string | null | undefined,
+	style: MediaEffectTextStyle = 'pop',
+): readonly string[] {
+	const cleaned = sanitizeMediaEffectText(rawText) ?? '';
+	const parts = cleaned
+		.split(/[\s\u3000、,]+/)
+		.map(s => s.trim().slice(0, 16))
+		.filter(Boolean)
+		.slice(0, 5);
+	if (parts.length > 0) return parts;
+	return FLASH_TEXT_FALLBACKS[style] ?? FLASH_TEXT_FALLBACKS.pop;
+}
 
 export function isMediaEffectSupportedMime(type: string | null | undefined): boolean {
 	if (typeof type !== 'string') return false;
@@ -128,15 +237,49 @@ export function canEditDriveFileMediaEffect(
 
 export function normalizeMediaEffect(value: unknown): MediaEffectConfig | null {
 	if (value == null || typeof value !== 'object') return null;
-	const raw = value as { kind?: unknown; intensity?: unknown };
+	const raw = value as {
+		kind?: unknown;
+		intensity?: unknown;
+		text?: unknown;
+		textStyle?: unknown;
+		textSpeed?: unknown;
+		textSize?: unknown;
+	};
 	if (typeof raw.kind !== 'string' || !VALID_KINDS.has(raw.kind)) return null;
+	const kind = raw.kind as MediaEffectKind;
 	const intensity: MediaEffectIntensity = typeof raw.intensity === 'string' && VALID_INTENSITIES.has(raw.intensity)
 		? raw.intensity as MediaEffectIntensity
 		: 'normal';
-	return {
-		kind: raw.kind as MediaEffectKind,
+
+	if (kind !== 'flash-text') {
+		return {
+			kind,
+			intensity,
+		};
+	}
+
+	const text = sanitizeMediaEffectText(raw.text);
+	const textStyle: MediaEffectTextStyle = typeof raw.textStyle === 'string' && VALID_TEXT_STYLES.has(raw.textStyle)
+		? raw.textStyle as MediaEffectTextStyle
+		: 'pop';
+	const textSpeed: MediaEffectTextSpeed = typeof raw.textSpeed === 'string' && VALID_TEXT_SPEEDS.has(raw.textSpeed)
+		? raw.textSpeed as MediaEffectTextSpeed
+		: 'normal';
+	const textSize: MediaEffectTextSize = typeof raw.textSize === 'string' && VALID_TEXT_SIZES.has(raw.textSize)
+		? raw.textSize as MediaEffectTextSize
+		: 'normal';
+
+	const result: MediaEffectConfig = {
+		kind,
 		intensity,
+		textStyle,
+		textSpeed,
+		textSize,
 	};
+	if (text !== undefined) {
+		result.text = text;
+	}
+	return result;
 }
 
 export function getDriveFileMediaEffect(
@@ -154,6 +297,10 @@ export function formatMediaEffectSummary(effect: MediaEffectConfig | null | unde
 	if (effect == null) return 'なし';
 	const meta = MEDIA_EFFECT_MAP.get(effect.kind);
 	if (meta == null) return 'なし';
+	if (effect.kind === 'flash-text') {
+		const styleLabel = MEDIA_EFFECT_TEXT_STYLE_LABELS[effect.textStyle ?? 'pop'];
+		return `${meta.label}（${MEDIA_EFFECT_INTENSITY_LABELS[effect.intensity]}・${styleLabel}）`;
+	}
 	return `${meta.label}（${MEDIA_EFFECT_INTENSITY_LABELS[effect.intensity]}）`;
 }
 

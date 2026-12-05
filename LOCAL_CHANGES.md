@@ -6,7 +6,7 @@ Misskey version used by `neko.blue`.
 ## Base version
 
 - Upstream project: <https://github.com/misskey-dev/misskey>
-- Misskey version: `2026.11.1-neko.blue` (upstream `2026.11.1`)
+- Misskey version: `2026.11.1-neko.blue.7` (upstream `2026.11.1`)
 - Upstream commit: `f14aeee1bdb6a97e8f5d1ff3ecfb570cc5ad608c`
 - License: GNU Affero General Public License v3.0 (`AGPL-3.0-only`)
 
@@ -858,6 +858,43 @@ including `media-effect.test.ts` 5/5), backend `DriveFileMediaEffect.ts`
 `git diff --check`, `scripts/check-spdx.mjs` (2,537 files), clean `HEAD`
 forward/reverse `git apply --check`, TypeScript/Vue static checks, and
 135-combination mock Canvas 2D lifecycle assertions also pass.
+
+- Additional media effect presets, flash text options, and update-notice link (`2026.11.1-neko.blue.7`):
+  - Files: `package.json`, `locales/ja-JP.yml`,
+    `packages/backend/src/misc/media-effect.ts`,
+    `packages/backend/src/models/json-schema/drive-file.ts`,
+    `packages/backend/src/server/api/endpoints/drive/files/update.ts`,
+    `packages/backend/test/unit/core/DriveFileMediaEffect.ts`,
+    `packages/frontend/src/components/MkMediaEffectEditWindow.vue`,
+    `packages/frontend/src/components/MkUpdated.vue`,
+    `packages/frontend/src/pages/media-effects-preview.vue`,
+    `packages/frontend/src/utility/media-effect-renderer.ts`,
+    `packages/frontend/src/utility/media-effect.ts`,
+    `packages/frontend/test/unit/media-effect.test.ts`,
+    `packages/i18n/src/autogen/locale.ts`,
+    `packages/misskey-js/src/autogen/types.ts`.
+  - Expands the media effect catalog from 15 to 18 presets by adding
+    `pink-spotlight` (`light`, `fullscreen` stage beams + moving spotlight pools
+    + dust motes), `white-splash` (`comic`, `frame` seamless organic white ink
+    splashes with subtle translucency and gentle downward slide), and
+    `flash-text` (`comic`, `frame` customizable random flash words).
+  - Extends `DriveFile.properties.mediaEffect` (`jsonb`, no migration) and
+    `drive/files/update` with optional `flash-text` parameters: `text` (up to
+    32 chars, split into up to 5 words), `textStyle` (`pop` / `comic` / `neon` /
+    `horror`), `textSpeed` (`slow` / `normal` / `fast`), and `textSize`
+    (`small` / `normal` / `large`), exposed in both `MkMediaEffectEditWindow`
+    and `/media-effects-preview`.
+  - Updates root `package.json` version to `2026.11.1-neko.blue.7` and points
+    the `MkUpdated.vue` "What's new" button to
+    `https://bluecatillust.github.io/misskey-neko-blue/#${version}`.
+  - Validation (`2026.11.1-neko.blue.7` patch SHA-256
+    `51b78450042df8d7d14446b2af4a2f5484b988fc9c1c95b0e930c020975431e9`): PASS on
+    the VPS (`Node.js 26.13.1`, `pnpm 12.20.0`) for `sha256sum -c`,
+    `git apply --check`, `i18n verify/build`, `misskey-js build`,
+    `backend/frontend typecheck`, changed-file ESLint (0 errors), backend
+    `DriveFileMediaEffect.ts` (6/6), frontend Vitest (27 files / 288 tests),
+    full `pnpm build`, `built/meta.json` (`2026.11.1-neko.blue.7`),
+    `misskey.service` restart, and `/api/meta` (`2026.11.1-neko.blue.7`).
 
 ## Build and configuration
 

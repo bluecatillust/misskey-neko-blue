@@ -6,8 +6,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <MkModalWindow
 	ref="dialog"
-	:width="740"
-	:height="660"
+	:width="760"
+	:height="680"
 	:withOkButton="false"
 	@close="dialog?.close()"
 	@esc="dialog?.close()"
@@ -69,6 +69,71 @@ SPDX-License-Identifier: AGPL-3.0-only
 						@click="draftIntensity = level"
 					>
 						{{ MEDIA_EFFECT_INTENSITY_LABELS[level] }}
+					</button>
+				</div>
+			</div>
+
+			<div v-if="draftKind === 'flash-text'" :class="$style.flashOptionsBox">
+				<div :class="$style.sectionLabel">{{ i18n.ts._mediaEffect.flashTextLabel }}</div>
+				<input
+					v-model="draftText"
+					type="text"
+					:maxlength="MEDIA_EFFECT_TEXT_MAX_LENGTH"
+					:placeholder="i18n.ts._mediaEffect.flashTextPlaceholder"
+					:class="$style.textInput"
+				/>
+				<div :class="$style.presetChips">
+					<button
+						v-for="preset in FLASH_TEXT_PRESET_EXAMPLES"
+						:key="preset.label"
+						type="button"
+						class="_button"
+						:class="$style.presetChip"
+						@click="applyFlashPreset(preset.text, preset.style)"
+					>
+						{{ preset.label }}
+					</button>
+				</div>
+
+				<div :class="$style.sectionLabel">{{ i18n.ts._mediaEffect.flashTextStyle }}</div>
+				<div :class="$style.styleGrid">
+					<button
+						v-for="st in MEDIA_EFFECT_TEXT_STYLES"
+						:key="st"
+						type="button"
+						class="_button"
+						:class="[$style.styleBtn, { [$style.segmentedActive]: draftTextStyle === st }]"
+						@click="draftTextStyle = st"
+					>
+						{{ MEDIA_EFFECT_TEXT_STYLE_ICONS[st] }} {{ MEDIA_EFFECT_TEXT_STYLE_LABELS[st] }}
+					</button>
+				</div>
+
+				<div :class="$style.sectionLabel">{{ i18n.ts._mediaEffect.flashTextSpeed }}</div>
+				<div :class="$style.segmented">
+					<button
+						v-for="spd in MEDIA_EFFECT_TEXT_SPEEDS"
+						:key="spd"
+						type="button"
+						class="_button"
+						:class="[$style.segmentedBtn, { [$style.segmentedActive]: draftTextSpeed === spd }]"
+						@click="draftTextSpeed = spd"
+					>
+						{{ MEDIA_EFFECT_TEXT_SPEED_LABELS[spd] }}
+					</button>
+				</div>
+
+				<div :class="$style.sectionLabel">{{ i18n.ts._mediaEffect.flashTextSize }}</div>
+				<div :class="$style.segmented">
+					<button
+						v-for="sz in MEDIA_EFFECT_TEXT_SIZES"
+						:key="sz"
+						type="button"
+						class="_button"
+						:class="[$style.segmentedBtn, { [$style.segmentedActive]: draftTextSize === sz }]"
+						@click="draftTextSize = sz"
+					>
+						{{ MEDIA_EFFECT_TEXT_SIZE_LABELS[sz] }}
 					</button>
 				</div>
 			</div>
@@ -162,11 +227,20 @@ import MkMediaEffectOverlay from '@/components/MkMediaEffectOverlay.vue';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import {
+	FLASH_TEXT_PRESET_EXAMPLES,
 	MEDIA_EFFECT_CATEGORIES,
 	MEDIA_EFFECT_CATEGORY_LABELS,
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_INTENSITY_LABELS,
 	MEDIA_EFFECT_LIST,
+	MEDIA_EFFECT_TEXT_MAX_LENGTH,
+	MEDIA_EFFECT_TEXT_SIZES,
+	MEDIA_EFFECT_TEXT_SIZE_LABELS,
+	MEDIA_EFFECT_TEXT_SPEEDS,
+	MEDIA_EFFECT_TEXT_SPEED_LABELS,
+	MEDIA_EFFECT_TEXT_STYLES,
+	MEDIA_EFFECT_TEXT_STYLE_ICONS,
+	MEDIA_EFFECT_TEXT_STYLE_LABELS,
 	formatMediaEffectSummary,
 	getMediaEffectMeta,
 	normalizeMediaEffect,
@@ -176,6 +250,9 @@ import type {
 	MediaEffectConfig,
 	MediaEffectIntensity,
 	MediaEffectKind,
+	MediaEffectTextSize,
+	MediaEffectTextSpeed,
+	MediaEffectTextStyle,
 } from '@/utility/media-effect.js';
 
 const props = withDefaults(defineProps<{
@@ -202,15 +279,34 @@ const dialog = useTemplateRef('dialog');
 const initial = normalizeMediaEffect(props.default);
 const draftKind = ref<MediaEffectKind | null>(initial?.kind ?? null);
 const draftIntensity = ref<MediaEffectIntensity>(initial?.intensity ?? 'normal');
+const draftText = ref<string>(initial?.text ?? '');
+const draftTextStyle = ref<MediaEffectTextStyle>(initial?.textStyle ?? 'pop');
+const draftTextSpeed = ref<MediaEffectTextSpeed>(initial?.textSpeed ?? 'normal');
+const draftTextSize = ref<MediaEffectTextSize>(initial?.textSize ?? 'normal');
 const activeCategory = ref<'all' | MediaEffectCategory>('all');
 
 const draftEffect = computed<MediaEffectConfig | null>(() => {
 	if (draftKind.value == null) return null;
+	if (draftKind.value === 'flash-text') {
+		return normalizeMediaEffect({
+			kind: draftKind.value,
+			intensity: draftIntensity.value,
+			text: draftText.value,
+			textStyle: draftTextStyle.value,
+			textSpeed: draftTextSpeed.value,
+			textSize: draftTextSize.value,
+		});
+	}
 	return {
 		kind: draftKind.value,
 		intensity: draftIntensity.value,
 	};
 });
+
+function applyFlashPreset(text: string, style: MediaEffectTextStyle) {
+	draftText.value = text;
+	draftTextStyle.value = style;
+}
 
 const draftMeta = computed(() => (
 	draftKind.value != null ? getMediaEffectMeta(draftKind.value) : null
@@ -364,6 +460,59 @@ function submit(applyAll: boolean) {
 .segmentedActive {
 	background: var(--MI_THEME-accent);
 	color: var(--MI_THEME-fgOnAccent);
+}
+
+.flashOptionsBox {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 10px;
+	border-radius: 10px;
+	background: var(--MI_THEME-panel);
+	border: 1px solid var(--MI_THEME-divider);
+}
+
+.textInput {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 7px 10px;
+	border-radius: 8px;
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-bg);
+	color: var(--MI_THEME-fg);
+	font: inherit;
+	font-size: 0.85em;
+}
+
+.presetChips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.presetChip {
+	font-size: 0.74em;
+	font-weight: 600;
+	padding: 3px 7px;
+	border-radius: 999px;
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-bg);
+}
+
+.styleGrid {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	gap: 4px;
+}
+
+.styleBtn {
+	padding: 5px 6px;
+	border-radius: 7px;
+	font-size: 0.8em;
+	font-weight: 700;
+	text-align: center;
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-bg);
 }
 
 .notes {
