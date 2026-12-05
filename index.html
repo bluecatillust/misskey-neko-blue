@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>neko.blue アップデート履歴（Release Notes）</title>
+<meta name="description" content="連合型SNS neko.blue（Misskey カスタマイズ版）のバージョンアップ・独自機能追加のアップデート履歴ページです。" />
+<style>
+	:root {
+		--bg: #eef3f9;
+		--bg-grad-a: rgba(56, 163, 241, 0.14);
+		--bg-grad-b: rgba(99, 179, 237, 0.08);
+		--panel: #ffffff;
+		--panel-sub: #f4f8fc;
+		--panel-hover: #eaf2fb;
+		--border: rgba(20, 42, 74, 0.11);
+		--fg: #1b2432;
+		--fg-muted: #5a697d;
+		--accent: #1d8ee0;
+		--accent-strong: #1374bd;
+		--accent-soft: rgba(29, 142, 224, 0.12);
+		--cat-feature-bg: rgba(29, 142, 224, 0.13);
+		--cat-feature-fg: #0e6bb3;
+		--cat-security-bg: rgba(217, 119, 6, 0.14);
+		--cat-security-fg: #a15504;
+		--cat-improve-bg: rgba(16, 163, 108, 0.14);
+		--cat-improve-fg: #0a724b;
+		--cat-upstream-bg: rgba(124, 58, 237, 0.12);
+		--cat-upstream-fg: #5b21b6;
+		--shadow: 0 8px 24px rgba(17, 34, 62, 0.07);
+		--shadow-focus: 0 0 0 3px rgba(29, 142, 224, 0.32);
+		--radius: 16px;
+	}
+
+	[data-theme="dark"] {
+		--bg: #121620;
+		--bg-grad-a: rgba(56, 163, 241, 0.18);
+		--bg-grad-b: rgba(37, 99, 235, 0.10);
+		--panel: #1b202d;
+		--panel-sub: #22293a;
+		--panel-hover: #2a3347;
+		--border: rgba(255, 255, 255, 0.10);
+		--fg: #ebf0f8;
+		--fg-muted: #9aa7bd;
+		--accent: #45aef8;
+		--accent-strong: #73c4ff;
+		--accent-soft: rgba(69, 174, 248, 0.16);
+		--cat-feature-bg: rgba(69, 174, 248, 0.18);
+		--cat-feature-fg: #7bc9ff;
+		--cat-security-bg: rgba(245, 158, 11, 0.18);
+		--cat-security-fg: #fbbf24;
+		--cat-improve-bg: rgba(52, 211, 153, 0.16);
+		--cat-improve-fg: #6ee7b7;
+		--cat-upstream-bg: rgba(167, 139, 250, 0.18);
+		--cat-upstream-fg: #c4b5fd;
+		--shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+		--shadow-focus: 0 0 0 3px rgba(69, 174, 248, 0.38);
+	}
+
+	* {
+		box-sizing: border-box;
+	}
+
+	html {
+		scroll-behavior: smooth;
+	}
+
+	body {
+		margin: 0;
+		min-height: 100vh;
+		background-color: var(--bg);
+		background-image:
+			radial-gradient(circle at 12% 0%, var(--bg-grad-a), transparent 42%),
+			radial-gradient(circle at 88% 8%, var(--bg-grad-b), transparent 36%);
+		color: var(--fg);
+		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+		line-height: 1.7;
+		transition: background-color 0.2s ease, color 0.2s ease;
+	}
+
+	a {
+		color: var(--accent);
+		text-decoration: none;
+	}
+
+	a:hover {
+		text-decoration: underline;
+	}
+
+	button {
+		font: inherit;
+		color: inherit;
+		cursor: pointer;
+	}
+
+	.topbar {
+		position: sticky;
+		top: 0;
+		z-index: 30;
+		background: color-mix(in srgb, var(--panel) 86%, transparent);
+		backdrop-filter: blur(14px);
+		border-bottom: 1px solid var(--border);
+	}
+
+	.topbar-inner {
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 12px 20px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		font-weight: 800;
+		font-size: 16px;
+		color: var(--fg);
+	}
+
+	.brand:hover {
+		text-decoration: none;
+	}
+
+	.brand-icon {
+		width: 32px;
+		height: 32px;
+		border-radius: 10px;
+		background: var(--accent-soft);
+		color: var(--accent);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.nav-actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+
+	.pill-link,
+	.theme-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 6px 12px;
+		border-radius: 999px;
+		border: 1px solid var(--border);
+		background: var(--panel-sub);
+		color: var(--fg);
+		font-size: 13px;
+		font-weight: 600;
+		transition: background 0.15s ease, border-color 0.15s ease;
+	}
+
+	.pill-link:hover,
+	.theme-btn:hover {
+		background: var(--panel-hover);
+		border-color: var(--accent);
+		text-decoration: none;
+	}
+
+	.pill-link.primary {
+		background: var(--accent);
+		border-color: transparent;
+		color: #ffffff;
+	}
+
+	.pill-link.primary:hover {
+		background: var(--accent-strong);
+	}
+
+	.container {
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 28px 20px 64px;
+	}
+
+	.hero {
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		padding: 28px;
+		box-shadow: var(--shadow);
+		margin-bottom: 20px;
+	}
+
+	.hero-eyebrow {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		padding: 4px 12px;
+		border-radius: 999px;
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-size: 12px;
+		font-weight: 700;
+		margin-bottom: 12px;
+	}
+
+	.hero h1 {
+		margin: 0 0 8px;
+		font-size: clamp(22px, 3.2vw, 30px);
+		line-height: 1.3;
+		letter-spacing: -0.01em;
+	}
+
+	.hero-sub {
+		margin: 0 0 18px;
+		color: var(--fg-muted);
+		font-size: 15px;
+	}
+
+	.hero-stats {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		margin-bottom: 14px;
+	}
+
+	.stat-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 6px 12px;
+		border-radius: 10px;
+		background: var(--panel-sub);
+		border: 1px solid var(--border);
+		font-size: 13px;
+	}
+
+	.stat-chip strong {
+		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		font-size: 12.5px;
+	}
+
+	.hero-note {
+		margin: 0;
+		padding: 10px 14px;
+		border-radius: 10px;
+		background: var(--panel-sub);
+		border-left: 3px solid var(--accent);
+		color: var(--fg-muted);
+		font-size: 13px;
+	}
+
+	.controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 16px;
+	}
+
+	.filter-group {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.filter-btn {
+		padding: 6px 13px;
+		border-radius: 999px;
+		border: 1px solid var(--border);
+		background: var(--panel);
+		color: var(--fg-muted);
+		font-size: 13px;
+		font-weight: 600;
+		transition: all 0.15s ease;
+	}
+
+	.filter-btn:hover {
+		background: var(--panel-hover);
+		color: var(--fg);
+	}
+
+	.filter-btn.active {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: #ffffff;
+	}
+
+	.search-box {
+		flex: 1 1 220px;
+		max-width: 300px;
+		position: relative;
+	}
+
+	.search-box input {
+		width: 100%;
+		padding: 8px 12px 8px 34px;
+		border-radius: 999px;
+		border: 1px solid var(--border);
+		background: var(--panel);
+		color: var(--fg);
+		font: inherit;
+		font-size: 13.5px;
+		outline: none;
+	}
+
+	.search-box input:focus {
+		border-color: var(--accent);
+		box-shadow: var(--shadow-focus);
+	}
+
+	.search-icon {
+		position: absolute;
+		left: 12px;
+		top: 50%;
+		transform: translateY(-50%);
+		color: var(--fg-muted);
+		pointer-events: none;
+		font-size: 13px;
+	}
+
+	.toc {
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		padding: 12px 16px;
+		margin-bottom: 22px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+
+	.toc-label {
+		font-size: 12.5px;
+		font-weight: 700;
+		color: var(--fg-muted);
+		margin-right: 4px;
+	}
+
+	.toc-link {
+		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		font-size: 12px;
+		padding: 4px 9px;
+		border-radius: 8px;
+		background: var(--panel-sub);
+		border: 1px solid var(--border);
+		color: var(--fg);
+	}
+
+	.toc-link:hover {
+		background: var(--accent-soft);
+		border-color: var(--accent);
+		color: var(--accent);
+		text-decoration: none;
+	}
+
+	.release-list {
+		display: flex;
+		flex-direction: column;
+		gap: 20px;
+	}
+
+	.release-card {
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		padding: 24px 26px;
+		box-shadow: var(--shadow);
+		scroll-margin-top: 76px;
+		transition: border-color 0.2s ease, box-shadow 0.2s ease;
+	}
+
+	.release-card:target,
+	.release-card.is-highlighted {
+		border-color: var(--accent);
+		box-shadow: var(--shadow), var(--shadow-focus);
+	}
+
+	.card-top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		margin-bottom: 10px;
+	}
+
+	.version-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.version-tag {
+		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		font-size: 14px;
+		font-weight: 700;
+		padding: 4px 10px;
+		border-radius: 8px;
+		background: var(--accent-soft);
+		color: var(--accent);
+	}
+
+	.latest-badge {
+		font-size: 11px;
+		font-weight: 800;
+		padding: 3px 8px;
+		border-radius: 999px;
+		background: var(--accent);
+		color: #ffffff;
+		letter-spacing: 0.04em;
+	}
+
+	.cat-badge {
+		font-size: 12px;
+		font-weight: 700;
+		padding: 3px 9px;
+		border-radius: 999px;
+	}
+
+	.cat-feature { background: var(--cat-feature-bg); color: var(--cat-feature-fg); }
+	.cat-security { background: var(--cat-security-bg); color: var(--cat-security-fg); }
+	.cat-improve { background: var(--cat-improve-bg); color: var(--cat-improve-fg); }
+	.cat-upstream { background: var(--cat-upstream-bg); color: var(--cat-upstream-fg); }
+
+	.meta-right {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		color: var(--fg-muted);
+		font-size: 13px;
+	}
+
+	.copy-btn {
+		padding: 4px 9px;
+		border-radius: 8px;
+		border: 1px solid var(--border);
+		background: var(--panel-sub);
+		color: var(--fg-muted);
+		font-size: 12px;
+	}
+
+	.copy-btn:hover {
+		background: var(--panel-hover);
+		color: var(--fg);
+	}
+
+	.card-title {
+		margin: 0 0 8px;
+		font-size: clamp(18px, 2.4vw, 21px);
+		line-height: 1.4;
+	}
+
+	.card-summary {
+		margin: 0 0 16px;
+		color: var(--fg-muted);
+		font-size: 14.5px;
+	}
+
+	.highlights {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.highlights li {
+		background: var(--panel-sub);
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		padding: 11px 14px;
+		font-size: 14px;
+	}
+
+	.highlight-label {
+		display: inline-block;
+		font-weight: 700;
+		color: var(--fg);
+		margin-right: 6px;
+	}
+
+	.highlight-label::after {
+		content: "：";
+		color: var(--fg-muted);
+	}
+
+	.card-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 14px;
+	}
+
+	.action-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 7px 14px;
+		border-radius: 10px;
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-size: 13.5px;
+		font-weight: 700;
+		border: 1px solid transparent;
+	}
+
+	.action-link:hover {
+		border-color: var(--accent);
+		text-decoration: none;
+	}
+
+	details.tech-box {
+		margin-top: 16px;
+		border-top: 1px dashed var(--border);
+		padding-top: 12px;
+	}
+
+	details.tech-box summary {
+		cursor: pointer;
+		font-size: 13px;
+		font-weight: 700;
+		color: var(--fg-muted);
+		user-select: none;
+	}
+
+	details.tech-box summary:hover {
+		color: var(--fg);
+	}
+
+	.tech-content {
+		margin-top: 10px;
+		padding: 12px 14px;
+		border-radius: 10px;
+		background: var(--panel-sub);
+		font-size: 13px;
+		color: var(--fg-muted);
+	}
+
+	.tech-content ul {
+		margin: 0 0 10px;
+		padding-left: 18px;
+	}
+
+	.tech-content li {
+		margin-bottom: 4px;
+	}
+
+	.tech-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 14px;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		font-size: 12px;
+	}
+
+	.empty-state {
+		text-align: center;
+		padding: 40px 20px;
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		color: var(--fg-muted);
+	}
+
+	footer {
+		margin-top: 36px;
+		padding-top: 20px;
+		border-top: 1px solid var(--border);
+		color: var(--fg-muted);
+		font-size: 13px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	@media (max-width: 640px) {
+		.container {
+			padding: 18px 14px 48px;
+		}
+		.hero,
+		.release-card {
+			padding: 18px;
+		}
+		.search-box {
+			max-width: none;
+		}
+	}
+</style>
+</head>
+<body>
+<header class="topbar">
+	<div class="topbar-inner">
+		<a class="brand" href="#top">
+			<span class="brand-icon" aria-hidden="true">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+					<circle cx="7.2" cy="8.4" r="2.1"/>
+					<circle cx="11.2" cy="6.2" r="2.1"/>
+					<circle cx="15.4" cy="7.2" r="2.1"/>
+					<circle cx="18.2" cy="10.8" r="1.9"/>
+					<path d="M12.2 10.6c-3 0-5.4 2.4-5.4 5.1 0 1.8 1.3 2.9 3 2.9 1 0 1.7-.4 2.4-.4s1.4.4 2.4.4c1.7 0 3-1.1 3-2.9 0-2.7-2.4-5.1-5.4-5.1z"/>
+				</svg>
+			</span>
+			<span>neko.blue Release Notes</span>
+		</a>
+		<nav class="nav-actions" aria-label="外部リンクとテーマ切替">
+			<a class="pill-link primary" id="link-instance" href="https://neko.blue" target="_blank" rel="noopener">neko.blue へ</a>
+			<a class="pill-link" id="link-repo" href="https://github.com/bluecatillust/misskey-neko-blue" target="_blank" rel="noopener">GitHub</a>
+			<a class="pill-link" id="link-gh-releases" href="https://github.com/bluecatillust/misskey-neko-blue/releases" target="_blank" rel="noopener">GitHub Releases</a>
+			<button type="button" class="theme-btn" id="theme-toggle" aria-label="ライト・ダークテーマ切替">テーマ切替</button>
+		</nav>
+	</div>
+</header>
+
+<main class="container" id="top">
+	<section class="hero">
+		<div class="hero-eyebrow">🐾 neko.blue カスタマイズ Misskey 更新履歴</div>
+		<h1 id="hero-title">neko.blue アップデート履歴</h1>
+		<p class="hero-sub" id="hero-subtitle"></p>
+		<div class="hero-stats" id="hero-stats"></div>
+		<p class="hero-note" id="hero-note"></p>
+	</section>
+
+	<section class="controls" aria-label="絞り込みと検索">
+		<div class="filter-group" id="filter-group"></div>
+		<div class="search-box">
+			<span class="search-icon" aria-hidden="true">🔍</span>
+			<input type="search" id="search-input" placeholder="キーワード検索（例: ランキング、季節、WebP）" aria-label="更新履歴を検索" />
+		</div>
+	</section>
+
+	<nav class="toc" id="toc" aria-label="バージョン一覧"></nav>
+
+	<section class="release-list" id="release-list" aria-live="polite"></section>
+
+	<footer>
+		<div>ライセンス: GNU Affero General Public License v3.0（<code>AGPL-3.0-only</code>） / 公開ソース: <a id="footer-repo" href="https://github.com/bluecatillust/misskey-neko-blue" target="_blank" rel="noopener">bluecatillust/misskey-neko-blue</a></div>
+		<div>詳細な技術仕様・検証記録はリポジトリ内の <a href="https://github.com/bluecatillust/misskey-neko-blue/blob/main/LOCAL_CHANGES.md" target="_blank" rel="noopener">LOCAL_CHANGES.md</a> を参照してください。</div>
+	</footer>
+</main>
+
+<script src="./releases-data.js"></script>
+<script>
+(function () {
+	const CATEGORY_META = {
+		all: { label: 'すべて' },
+		feature: { label: '新機能', className: 'cat-feature' },
+		security: { label: 'セキュリティ・保護', className: 'cat-security' },
+		improve: { label: '改善・最適化', className: 'cat-improve' },
+		upstream: { label: 'ベース更新', className: 'cat-upstream' },
+	};
+
+	const meta = window.NEKO_RELEASES_META || {};
+	const releases = Array.isArray(window.NEKO_RELEASES) ? window.NEKO_RELEASES : [];
+
+	// Theme setup
+	const root = document.documentElement;
+	const themeBtn = document.getElementById('theme-toggle');
+	const savedTheme = (() => {
+		try { return localStorage.getItem('neko-releases-theme'); } catch { return null; }
+	})();
+	const initialTheme = savedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+	function applyTheme(theme) {
+		root.setAttribute('data-theme', theme);
+		themeBtn.textContent = theme === 'dark' ? '☀️ ライト' : '🌙 ダーク';
+		try { localStorage.setItem('neko-releases-theme', theme); } catch {}
+	}
+	applyTheme(initialTheme);
+	themeBtn.addEventListener('click', () => {
+		applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+	});
+
+	// Fill hero
+	document.getElementById('hero-title').textContent = meta.siteTitle || 'neko.blue アップデート履歴';
+	document.getElementById('hero-subtitle').textContent = meta.subtitle || '';
+	document.getElementById('hero-note').textContent = meta.note || '';
+
+	const statsEl = document.getElementById('hero-stats');
+	if (releases.length > 0) {
+		const latest = releases[0];
+		const stats = [
+			['最新リリース', latest.version],
+			['最終更新日', latest.date],
+			['掲載件数', `${releases.length} 件（2026.11.1 系）`],
+		];
+		for (const [k, v] of stats) {
+			const chip = document.createElement('span');
+			chip.className = 'stat-chip';
+			const label = document.createElement('span');
+			label.textContent = `${k}:`;
+			const val = document.createElement('strong');
+			val.textContent = v;
+			chip.append(label, val);
+			statsEl.appendChild(chip);
+		}
+	}
+
+	// Filter buttons
+	let activeCategory = 'all';
+	let query = '';
+
+	const filterGroup = document.getElementById('filter-group');
+	const filterOrder = ['all', 'feature', 'security', 'improve', 'upstream'];
+	for (const key of filterOrder) {
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'filter-btn' + (key === activeCategory ? ' active' : '');
+		btn.dataset.cat = key;
+		btn.textContent = CATEGORY_META[key].label;
+		btn.addEventListener('click', () => {
+			activeCategory = key;
+			for (const sibling of filterGroup.querySelectorAll('.filter-btn')) {
+				sibling.classList.toggle('active', sibling.dataset.cat === key);
+			}
+			render();
+		});
+		filterGroup.appendChild(btn);
+	}
+
+	const searchInput = document.getElementById('search-input');
+	searchInput.addEventListener('input', () => {
+		query = searchInput.value.trim().toLowerCase();
+		render();
+	});
+
+	// Build TOC
+	const tocEl = document.getElementById('toc');
+	const tocLabel = document.createElement('span');
+	tocLabel.className = 'toc-label';
+	tocLabel.textContent = 'バージョン一覧:';
+	tocEl.appendChild(tocLabel);
+	for (const r of releases) {
+		const a = document.createElement('a');
+		a.className = 'toc-link';
+		a.href = `#${r.version}`;
+		a.textContent = r.version;
+		tocEl.appendChild(a);
+	}
+
+	function matches(r) {
+		if (activeCategory !== 'all' && !(r.categories || []).includes(activeCategory)) {
+			return false;
+		}
+		if (!query) return true;
+		const hay = [
+			r.version,
+			r.date,
+			r.title,
+			r.summary,
+			...(r.highlights || []).map(h => `${h.label} ${h.text}`),
+			...(r.techNotes || []),
+		].join(' ').toLowerCase();
+		return hay.includes(query);
+	}
+
+	function createCard(r, isLatest) {
+		const article = document.createElement('article');
+		article.className = 'release-card';
+		article.id = r.version;
+
+		const top = document.createElement('div');
+		top.className = 'card-top';
+
+		const versionRow = document.createElement('div');
+		versionRow.className = 'version-row';
+
+		const vTag = document.createElement('span');
+		vTag.className = 'version-tag';
+		vTag.textContent = r.version;
+		versionRow.appendChild(vTag);
+
+		if (isLatest) {
+			const latest = document.createElement('span');
+			latest.className = 'latest-badge';
+			latest.textContent = 'LATEST';
+			versionRow.appendChild(latest);
+		}
+
+		for (const c of r.categories || []) {
+			const cm = CATEGORY_META[c];
+			if (!cm) continue;
+			const badge = document.createElement('span');
+			badge.className = `cat-badge ${cm.className}`;
+			badge.textContent = cm.label;
+			versionRow.appendChild(badge);
+		}
+
+		const metaRight = document.createElement('div');
+		metaRight.className = 'meta-right';
+
+		const timeEl = document.createElement('time');
+		timeEl.dateTime = r.date;
+		timeEl.textContent = r.date;
+
+		const copyBtn = document.createElement('button');
+		copyBtn.type = 'button';
+		copyBtn.className = 'copy-btn';
+		copyBtn.textContent = 'リンクコピー';
+		copyBtn.addEventListener('click', async () => {
+			const url = `${window.location.href.split('#')[0]}#${r.version}`;
+			try {
+				await navigator.clipboard.writeText(url);
+				copyBtn.textContent = 'コピーしました';
+			} catch {
+				window.location.hash = r.version;
+				copyBtn.textContent = 'URL更新済み';
+			}
+			setTimeout(() => { copyBtn.textContent = 'リンクコピー'; }, 1800);
+		});
+
+		metaRight.append(timeEl, copyBtn);
+		top.append(versionRow, metaRight);
+
+		const title = document.createElement('h2');
+		title.className = 'card-title';
+		title.textContent = r.title;
+
+		const summary = document.createElement('p');
+		summary.className = 'card-summary';
+		summary.textContent = r.summary;
+
+		const list = document.createElement('ul');
+		list.className = 'highlights';
+		for (const h of r.highlights || []) {
+			const li = document.createElement('li');
+			const label = document.createElement('span');
+			label.className = 'highlight-label';
+			label.textContent = h.label;
+			const text = document.createTextNode(h.text);
+			li.append(label, text);
+			list.appendChild(li);
+		}
+
+		article.append(top, title, summary, list);
+
+		if (Array.isArray(r.links) && r.links.length > 0) {
+			const linksRow = document.createElement('div');
+			linksRow.className = 'card-links';
+			for (const l of r.links) {
+				const a = document.createElement('a');
+				a.className = 'action-link';
+				a.href = l.url;
+				a.target = '_blank';
+				a.rel = 'noopener';
+				a.textContent = `${l.label} ↗`;
+				linksRow.appendChild(a);
+			}
+			article.appendChild(linksRow);
+		}
+
+		const details = document.createElement('details');
+		details.className = 'tech-box';
+		const sumEl = document.createElement('summary');
+		sumEl.textContent = '🔧 開発・運用メモ（コミット・技術詳細）';
+
+		const techContent = document.createElement('div');
+		techContent.className = 'tech-content';
+
+		if (Array.isArray(r.techNotes) && r.techNotes.length > 0) {
+			const ul = document.createElement('ul');
+			for (const note of r.techNotes) {
+				const li = document.createElement('li');
+				li.textContent = note;
+				ul.appendChild(li);
+			}
+			techContent.appendChild(ul);
+		}
+
+		const techLinks = document.createElement('div');
+		techLinks.className = 'tech-links';
+		const repoUrl = meta.repoUrl || 'https://github.com/bluecatillust/misskey-neko-blue';
+
+		if (r.commit) {
+			const commitA = document.createElement('a');
+			commitA.href = `${repoUrl}/commit/${r.commit}`;
+			commitA.target = '_blank';
+			commitA.rel = 'noopener';
+			commitA.textContent = `commit: ${r.commit.slice(0, 7)}`;
+			techLinks.appendChild(commitA);
+		}
+
+		const releaseA = document.createElement('a');
+		releaseA.href = `${repoUrl}/releases/tag/${encodeURIComponent(r.version)}`;
+		releaseA.target = '_blank';
+		releaseA.rel = 'noopener';
+		releaseA.textContent = `GitHub Release: ${r.version}`;
+		techLinks.appendChild(releaseA);
+
+		techContent.appendChild(techLinks);
+		details.append(sumEl, techContent);
+		article.appendChild(details);
+
+		return article;
+	}
+
+	const listEl = document.getElementById('release-list');
+	function render() {
+		listEl.innerHTML = '';
+		const filtered = releases.filter(matches);
+		if (filtered.length === 0) {
+			const empty = document.createElement('div');
+			empty.className = 'empty-state';
+			empty.textContent = '条件に一致するアップデート履歴が見つかりませんでした。';
+			listEl.appendChild(empty);
+			return;
+		}
+		for (const r of filtered) {
+			listEl.appendChild(createCard(r, r === releases[0]));
+		}
+		highlightHashTarget();
+	}
+
+	function highlightHashTarget() {
+		const hash = decodeURIComponent(window.location.hash.replace(/^#/, ''));
+		for (const card of listEl.querySelectorAll('.release-card')) {
+			card.classList.toggle('is-highlighted', Boolean(hash && card.id === hash));
+		}
+	}
+
+	window.addEventListener('hashchange', highlightHashTarget);
+	render();
+})();
+</script>
+</body>
+</html>
