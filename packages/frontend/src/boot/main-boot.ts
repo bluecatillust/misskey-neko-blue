@@ -77,17 +77,7 @@ export async function mainBoot() {
 				hemisphere: prefer.s.hemisphere,
 				search: window.location.search,
 			});
-			if (effectKind === 'christmas' || effectKind === 'christmas-eve') {
-				const ChristmasEffect = (await import('@/utility/christmas-effect.js')).ChristmasEffect;
-				const effect = new ChristmasEffect({
-					eve: effectKind === 'christmas-eve',
-					isDark: store.s.darkMode,
-				});
-				effect.render();
-				watch(store.r.darkMode, (isDark) => {
-					effect.setDarkMode(isDark);
-				});
-			} else if (effectKind === 'snow') {
+			if (effectKind === 'snow') {
 				const SnowfallEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
 				new SnowfallEffect({}).render();
 			} else if (effectKind === 'sakura') {
@@ -95,6 +85,22 @@ export async function mainBoot() {
 				new SakuraEffect({
 					sakura: true,
 				}).render();
+			} else if (effectKind != null) {
+				const [
+					{ SeasonalCanvasEffect },
+					{ loadSeasonalEffectPreset },
+				] = await Promise.all([
+					import('@/utility/seasonal-canvas-effect.js'),
+					import('@/utility/seasonal-effect-loader.js'),
+				]);
+				const preset = await loadSeasonalEffectPreset(effectKind);
+				const effect = new SeasonalCanvasEffect(preset, {
+					isDark: store.s.darkMode,
+				});
+				effect.render();
+				watch(store.r.darkMode, (isDark) => {
+					effect.setDarkMode(isDark);
+				});
 			}
 		}
 	} catch (error) {

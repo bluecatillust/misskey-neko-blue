@@ -659,52 +659,102 @@ AST parsing, and helper/config assertions also pass. Production browser UI
 verification of the admin user view and inactive OTP sign-in flow is left to
 operator verification.
 
-### Add a Christmas seasonal screen effect and narrow northern snowfall to Dec 26–Jan 31
+### Add year-round seasonal screen effects with a shared Canvas 2D engine
 
 Files:
 
 - `packages/frontend/src/boot/main-boot.ts`
 - `packages/frontend/src/utility/seasonal-effect.ts`
-- `packages/frontend/src/utility/christmas-effect.ts`
+- `packages/frontend/src/utility/seasonal-canvas-effect.ts`
+- `packages/frontend/src/utility/seasonal-effect-loader.ts`
+- `packages/frontend/src/utility/seasonal-presets-winter.ts`
+- `packages/frontend/src/utility/seasonal-presets-spring.ts`
+- `packages/frontend/src/utility/seasonal-presets-summer.ts`
+- `packages/frontend/src/utility/seasonal-presets-autumn.ts`
 - `packages/frontend/test/unit/seasonal-effect.test.ts`
 
 Extends the existing opt-in "Seasonal screen effect" (`enableSeasonalScreenEffect`,
-still disabled by default) with a dedicated Christmas falling-motif effect while
-keeping northern-hemisphere snowfall for late December through January:
+still disabled by default) from WebGL snowfall and sakura to a full year-round
+calendar powered by a shared Canvas 2D particle engine and quarter-split lazy
+presets (superseding the initial standalone `christmas-effect.ts` module):
 
 - Schedule and hemisphere rules (`seasonal-effect.ts`):
-  - December 1–23 (both hemispheres): `christmas` (normal Christmas motifs).
-  - December 24–25 (both hemispheres): `christmas-eve` (enhanced Christmas Eve/Day
-    motif mix, particle density, and twinkle).
-  - Northern hemisphere: `snow` from December 26 through January 31 (changed from
-    all of December and January) and `sakura` in March and April.
-  - Southern hemisphere: `snow` remains July and August.
+  - Fixed-date events shared across both hemispheres:
+    - Jan 1–7: `new-year` (gold leaf, koma, shuttlecock, kagamimochi, subtle
+      plum blossoms, rare blue maneki-neko).
+    - Feb 4–14: `valentine` (hearts, ribbon, chocolate, gold star, rare paw
+      chocolate and blue heart).
+    - Feb 20–22: `cat-day` (`neko.blue` blue/sky paws, cat silhouette, bell,
+      fish, yarn ball, sky star).
+    - Oct 16–30 / Oct 31: `halloween` / `halloween-day` (pumpkins, bats,
+      ghosts, candy, purple stars, rare witch-hat blue paw and black cat;
+      enhanced density, twinkle, and rare ratio on Oct 31).
+    - Dec 1–23 / Dec 24–25: `christmas` / `christmas-eve` (snowflakes, gold
+      stars, red ornaments, holly, bells, rare Santa hat and blue paw; enhanced
+      density, twinkle, and rare ratio on Dec 24–25).
+  - Northern hemisphere seasonal effects:
+    - Jan 8–31 and Dec 26–31: existing WebGL `snow`.
+    - Feb 1–3: `setsubun` (beans, berry-less green holly leaves, ehomaki, red/blue
+      oni masks, rare horned blue paw).
+    - Feb 24–Mar 3: `hinamatsuri` (peach blossoms, enlarged hina-arare and
+      hishimochi, bonbori, rare gold fan and pink paw).
+    - Mar 4–Apr 27: existing WebGL `sakura`.
+    - Apr 28–May 5: `kodomo-no-hi` (breezing koinobori, kabuto, kashiwamochi,
+      iris, young leaves, rare blue koinobori and kabuto blue paw).
+    - May 6–31: `fresh-green` (young leaves, clovers, white blossoms, rising sun
+      motes, rare four-leaf clover and green paw).
+    - Jun 1–30: `rainy-season` (slanted rain streaks mixed with blue/purple/sky
+      hydrangeas, rare teruteru-bozu and blue umbrella).
+    - Jul 1–7: `tanabata` (Milky Way stars, breezing bamboo leaves and tanzaku,
+      rare gliding shooting star and blue paw tanzaku).
+    - Jul 8–31: `sunflower` (sunflowers, rising sun sparks and drops, rare straw
+      hat and honeybee).
+    - Aug 1–15: `summer-beach` (rising ocean bubbles, seashells, starfish, swim
+      rings, watermelon, rare blue swim ring and dolphin).
+    - Aug 16–31: `summer-festival` (subtle background blooming mini-fireworks,
+      rising sparks, goldfish, water yoyo, uchiwa, lanterns, rare blue goldfish
+      and blue paw).
+    - Sep 1–14: `cosmos` (pink/white/rose cosmos and petals, rare sky-blue cosmos
+      and blue paw).
+    - Sep 15–30: `tsukimi` (rising moonlight dust, tsukimi dango, breezing
+      susuki, gold stars, full moon, rare moon rabbit and blue paw).
+    - Nov 1–30: `autumn-leaves` (fluttering red/orange maple and ginkgo leaves,
+      rare acorn and autumn paw).
+    - Off periods: Feb 15–19, Feb 23, and Oct 1–15.
+  - Southern hemisphere seasonal effects: existing WebGL `snow` remains Jul 1–Aug 31.
   - Preview override: When `enableSeasonalScreenEffect` is enabled, the
-    `?seasonalEffect=` query parameter accepts `christmas`, `christmas-eve`,
-    `snow`, `sakura`, or `none` (unrecognized values fall back to the calendar
-    date).
-- Rendering and themes (`christmas-effect.ts`):
-  - Renders 7 programmatically drawn vector Canvas 2D sprites (no external image
-    assets): snowflakes, golden stars, red ornaments, holly leaves with berries,
-    golden bells, plus rare Santa hats and blue `neko.blue` cat paws (5% combined
-    on Dec 1–23, 10% combined on Dec 24–25).
-  - Dynamically imported only when active, tuned to gentle translucency and
-    motion (`densityScale: 2.0`, `sizeScale: 1.0`, `opacityScale: 0.6`,
+    `?seasonalEffect=` query parameter accepts any of the 21 effect IDs
+    (`new-year`, `setsubun`, `valentine`, `cat-day`, `hinamatsuri`,
+    `kodomo-no-hi`, `fresh-green`, `rainy-season`, `tanabata`, `sunflower`,
+    `summer-beach`, `summer-festival`, `cosmos`, `tsukimi`, `halloween`,
+    `halloween-day`, `autumn-leaves`, `christmas`, `christmas-eve`, `snow`,
+    `sakura`) or `none` (unrecognized values fall back to the calendar date).
+- Shared Canvas 2D engine and code splitting (`seasonal-canvas-effect.ts`,
+  `seasonal-effect-loader.ts`, `seasonal-presets-*.ts`):
+  - Renders programmatically drawn vector Canvas 2D sprites (no external image
+    assets) across 6 motion styles (`fall`, `flutter`, `rain`, `rise`, `breeze`,
+    `shoot`) plus optional background mini-fireworks (`summer-festival`).
+  - Dynamically imports only the shared engine and active seasonal quarter chunk
+    when an effect is active, uses tuned gentle translucency and motion
+    (`densityScale: 2.0`, `sizeScale: 1.0`, `opacityScale: 0.6`,
     `speedScale: 1.5`), adapts colors live via `watch(store.r.darkMode, ...)`,
     and pauses animation frames while the tab is hidden (`visibilitychange`).
   - No backend, API, database migration, locale, or dependency changes are
     required.
 
 Validation: PASS on the VPS (`2026.11.1-neko.blue`, Node.js 26.13.1, pnpm
-12.20.0) for the deployed patch (SHA-256
+12.20.0) for the deployed all-seasons patch (SHA-256
+`2b91abfe8837fc166400c5cdb4cd3b988b2cf864689f4aeacf20ea9dfb2b29fb`, built on the
+earlier Christmas patch
 `e5251d28b905e33bf3f31974eb7fc6b4b569364c942ea4c73ed1b6fdc8a83c36`):
-`sha256sum -c`, `git apply --check`, changed-file ESLint (4 frontend files),
-new Vitest unit suite (`seasonal-effect.test.ts`, 5/5 passed), frontend type
-check (`vue-tsc --noEmit`), full `pnpm build`, service restart (`misskey.service`
-master/worker active), and `/api/meta` (`2026.11.1-neko.blue`). Local
-`git diff --check`, SPDX check (2,523 files), clean `HEAD` forward/reverse
-`git apply --check`, TypeScript syntax checks, and mock DOM/Canvas lifecycle
-assertions also pass.
+`sha256sum -c`, `git apply --check`, changed-file ESLint (9 frontend files),
+Vitest unit suite (`seasonal-effect.test.ts`, 5/5 passed), frontend type check
+(`vue-tsc --noEmit`), `pnpm --filter frontend build && pnpm build-assets`,
+service restart (`misskey.service` master/worker active), `/api/meta`
+(`2026.11.1-neko.blue`), and operator live browser confirmation. Local
+`git diff --check`, SPDX check (2,528 files), clean `HEAD` forward/reverse
+`git apply --check`, TypeScript syntax checks, and 19-preset mock DOM/Canvas
+lifecycle assertions also pass.
 
 ## Build and configuration
 
