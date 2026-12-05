@@ -5,10 +5,51 @@ window.NEKO_RELEASES_META = {
 	repoUrl: 'https://github.com/bluecatillust/misskey-neko-blue',
 	upstreamRepoUrl: 'https://github.com/misskey-dev/misskey',
 	versionRule: '上流バージョン-neko.blue（独自機能追加・修正ごとに .1, .2 ... の連番を付与）',
-	note: '※ 2026.11.1-neko.blue 〜 2026.11.1-neko.blue.6 は 2026.11.1 系での更新履歴を遡って採番したものです。次回の新機能・修正リリースからアプリ内の表記も連番を合わせて更新します。',
+	note: '※ 2026.11.1-neko.blue 〜 2026.11.1-neko.blue.6 は 2026.11.1 系での更新履歴を遡って採番したものです。2026.11.1-neko.blue.7 以降はアプリ内の表記も連番を合わせて更新しています。',
 };
 
 window.NEKO_RELEASES = [
+	{
+		version: '2026.11.1-neko.blue.7',
+		date: '2026-12-05',
+		commit: '28bb7f571ab460c05628e5b68111b47eced301c5',
+		categories: ['feature', 'improve'],
+		title: 'メディアエフェクトに 3 種を追加＆更新通知「新機能」リンクを刷新',
+		summary: '画像・動画ごとの「メディアエフェクト」に、ピンクスポットライト・ホワイトスプラッシュ・フラッシュ文字の 3 種を追加し、全 18 種になりました。あわせてアプリ内のバージョン表記を連番形式へ揃え、更新通知の「新機能」ボタンからこのアップデート履歴を開けるようになりました。',
+		highlights: [
+			{
+				label: 'ピンクスポットライト（光・キラキラ系）',
+				text: 'ステージ照明のように揺れるピンクの光束ビームと動く丸スポット光、きらめく光の粒が画像・動画全体を華やかに照らします。',
+			},
+			{
+				label: 'ホワイトスプラッシュ（コミック系）',
+				text: '継ぎ目のない有機的な曲線で描かれた半透明の白いインク飛沫が画面内にはねて、全体がゆっくりと下へずれながら消える演出です。',
+			},
+			{
+				label: 'フラッシュ文字（コミック系）',
+				text: '好きな文字（最大 32 文字・スペースや改行・読点で最大 5 語まで分割、例文チップ 4 種つき）をランダム位置にフラッシュ表示できます。スタイル 4 種（ポップ / コミック / ネオン / ホラー）・速度 3 段階（ゆっくり / ふつう / はやい）・文字の大きさ 3 段階（小さめ / ふつう / 大きめ）を自由に組み合わせ可能です。',
+			},
+			{
+				label: 'プレビュー専用ページも全 18 種に対応',
+				text: 'ログイン不要のプレビューページ（/media-effects-preview）でも、追加 3 種を含む全 18 種とフラッシュ文字の各種オプションを気軽に試せます。',
+			},
+			{
+				label: '更新通知「新機能」リンク＆バージョン表記の統一',
+				text: 'アップデート後に表示される通知の「新機能」ボタンから neko.blue の該当リリース履歴へ直接移動できるようになり、アプリ内のバージョン表記も 2026.11.1-neko.blue.7 として統一しました。',
+			},
+		],
+		links: [
+			{
+				label: 'メディアエフェクト プレビューを試す',
+				url: 'https://neko.blue/media-effects-preview',
+			},
+		],
+		techNotes: [
+			'フラッシュ文字の text・textStyle・textSpeed・textSize も既存の DriveFile.properties.mediaEffect（jsonb）へ保存（DBマイグレーション不要）',
+			'ルート package.json の version を 2026.11.1-neko.blue.7 に更新し、API /api/meta や更新通知と同期',
+			'MkUpdated.vue の「新機能」ボタンの遷移先を https://bluecatillust.github.io/misskey-neko-blue/#${version} へ変更',
+		],
+	},
 	{
 		version: '2026.11.1-neko.blue.6',
 		date: '2026-12-05',
