@@ -473,7 +473,7 @@ three image-preview close/recovery cycles and detail/selector close recovery.
 These DOM checks do not replace a live browser check of native inert behavior;
 production browser revalidation is SKIPPED for this source publication.
 
-### Force WebP compression for local static PNG and JPEG uploads of 500 KiB or more
+### Force WebP compression for local static PNG, JPEG and WebP uploads of 500 KiB or more
 
 Files:
 
@@ -486,29 +486,30 @@ Files:
 - `packages/frontend/src/composables/use-uploader.ts`
 - `packages/frontend/test/unit/use-uploader-image.test.ts`
 
-Local uploads of static `image/png` and `image/jpeg` files at or above 500 KiB
-(512,000 bytes) are compressed automatically on both the browser uploader and
-the backend `DriveService`.
+Local uploads of static `image/png`, `image/jpeg` and `image/webp` files at or
+above 500 KiB (512,000 bytes) are compressed automatically on both the browser
+uploader and the backend `DriveService`.
 
 - Frontend: Drive settings remove the "none" (`0`) choice from the default
   image compression level and normalize legacy `0` preferences to medium (`2`).
-  In the uploader, static PNG/JPEG files of 500 KiB or more hide the "none"
-  option and force compression (low/medium/high), including after client-side
-  image edits, watermarks or frames. Smaller PNG/JPEG files (< 500 KiB), WebP
-  images and animated PNG (APNG) keep the per-item "none" option available.
+  In the uploader, static PNG/JPEG/WebP files of 500 KiB or more hide the
+  "none" option and force compression (low: 2000 px / 85%, medium: 1500 px /
+  85%, high: 1125 px / 85%), including after client-side image edits,
+  watermarks or frames. Smaller PNG/JPEG/WebP files (< 500 KiB) and animated
+  images (APNG, animated WebP) keep the per-item "none" option available.
 - Backend: `DriveService.addFile()` checks uploadable MIME types and
-  `maxFileSizeMb` first, then converts local non-link static PNG/JPEG uploads
-  of 500 KiB or more to WebP (max 1500 px on the longer edge, quality 85,
-  orientation normalized, metadata stripped) via `ImageProcessingService`.
+  `maxFileSizeMb` first, then converts local non-link static PNG/JPEG/WebP
+  uploads of 500 KiB or more to WebP (max 1500 px on the longer edge, quality
+  85, orientation normalized, metadata stripped) via `ImageProcessingService`.
   System uploads (`user: null`, such as custom emoji ZIP import and remote
   emoji copy), remote users, link files and animated images (APNG / multi-page
-  PNG) are excluded; regular local uploads including admin custom emoji UI
-  uploads follow the same rule.
+  PNG / animated WebP) are excluded; regular local uploads including admin
+  custom emoji UI uploads follow the same rule.
 - Size safeguard: Both frontend and backend keep the original file if the
-  compressed output is not smaller than the original. Drive capacity is checked
-  against the compressed size, and temporary files are cleaned up in a
-  `finally` block. No database migration, API schema change or new dependency
-  is required.
+  compressed output is not smaller than the original (including WebP-to-WebP
+  recompression in WebP-capable browsers). Drive capacity is checked against
+  the compressed size, and temporary files are cleaned up in a `finally` block.
+  No database migration, API schema change or new dependency is required.
 
 Validation: PASS on the VPS (`2026.11.1-neko.blue`, Node.js 26.13.1) for
 changed-file ESLint, backend/frontend type checks, all 16 frontend uploader
@@ -522,6 +523,17 @@ SHA-256 `cfc973ec1abd38405ee77bec2766c8cd7228b18819935ecbc36b4c836794f717`;
 original VPS-applied patch SHA-256
 `e2f94bdade14007caeff539cdd1ad0515e30aa4c959ccf01b9f74ffebb133d51`). Local
 `git diff --check`, SPDX check (2,509 files) and helper assertions also pass.
+
+Follow-up validation (`2026.11.1-neko.blue.7.1`, static WebP inclusion; app
+version remains `2026.11.1-neko.blue.7`): PASS on the VPS (`Node.js 26.13.1`)
+for changed-file ESLint, backend/frontend type checks, all 17 frontend uploader
+tests (`use-uploader-image.test.ts` and `use-uploader-video.test.ts`), the new
+WebP cases in `packages/backend/test/unit/core/DriveService.ts` (9 of 10 passed;
+the remaining 1 is the pre-existing unpatched mock reuse line on the VPS copy
+that is already fixed here), full `pnpm build`, service restart and live
+browser/upload verification. Applied patch SHA-256:
+`1ffe13590bde42edb71bfef3db6a8ca59046ba9997285c648cd3d7b6ef5db3f6`. Local
+`git diff --check`, SPDX check (2,537 files) and helper assertions also pass.
 
 ### Show a personal media post ranking on the Activity tab and draft a post
 

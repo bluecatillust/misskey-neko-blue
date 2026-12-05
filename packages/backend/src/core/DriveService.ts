@@ -56,6 +56,7 @@ export const FORCED_IMAGE_COMPRESSION_MAX_DIMENSION = 1500;
 export const FORCED_IMAGE_COMPRESSION_MIME_TYPES = new Set([
 	'image/png',
 	'image/jpeg',
+	'image/webp',
 ]);
 
 type AddFileArgs = {

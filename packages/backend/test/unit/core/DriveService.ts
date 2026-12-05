@@ -266,8 +266,8 @@ describe('DriveService forced image compression', () => {
 		expect(saved.md5).toBe('original-md5');
 	});
 
-	test('skips forced compression for PNG/JPEG smaller than 500 KiB', async () => {
-		fileInfoService.getFileInfo.mockResolvedValue(makeFileInfo({
+	test('skips forced compression for PNG/JPEG/WebP smaller than 500 KiB', async () => {
+		fileInfoService.getFileInfo.mockResolvedValueOnce(makeFileInfo({
 			size: FORCED_IMAGE_COMPRESSION_MIN_BYTES - 1,
 		}));
 
@@ -280,10 +280,77 @@ describe('DriveService forced image compression', () => {
 		expect(imageProcessingService.convertStaticImageToWebp).not.toHaveBeenCalled();
 		expect(saved.type).toBe('image/png');
 		expect(saved.size).toBe(FORCED_IMAGE_COMPRESSION_MIN_BYTES - 1);
+
+		fileInfoService.getFileInfo.mockResolvedValueOnce(makeFileInfo({
+			type: { mime: 'image/webp', ext: 'webp' },
+			size: FORCED_IMAGE_COMPRESSION_MIN_BYTES - 1,
+		}));
+
+		const savedWebp = await service.addFile({
+			user: { id: 'user-1', host: null },
+			path: '/tmp/small.webp',
+			name: 'small.webp',
+		});
+
+		expect(imageProcessingService.convertStaticImageToWebp).not.toHaveBeenCalled();
+		expect(savedWebp.type).toBe('image/webp');
+		expect(savedWebp.size).toBe(FORCED_IMAGE_COMPRESSION_MIN_BYTES - 1);
 	});
 
-	test('skips forced compression for animated images (image/apng and multi-page PNG)', async () => {
-		fileInfoService.getFileInfo.mockResolvedValue(makeFileInfo({
+	test('forces WebP compression for local static WebP >= 500 KiB and keeps original when not smaller', async () => {
+		fileInfoService.getFileInfo.mockResolvedValueOnce(makeFileInfo({
+			type: { mime: 'image/webp', ext: 'webp' },
+			size: 800 * 1024,
+		}));
+		const compressedBytes = Buffer.alloc(180 * 1024, 6);
+		imageProcessingService.convertStaticImageToWebp.mockResolvedValueOnce({
+			data: compressedBytes,
+			ext: 'webp',
+			type: 'image/webp',
+			width: 1500,
+			height: 1000,
+		});
+
+		const saved = await service.addFile({
+			user: { id: 'user-1', host: null },
+			path: '/tmp/large.webp',
+			name: 'large.webp',
+		});
+
+		expect(imageProcessingService.convertStaticImageToWebp).toHaveBeenCalledWith(
+			'/tmp/large.webp',
+			FORCED_IMAGE_COMPRESSION_MAX_DIMENSION,
+			FORCED_IMAGE_COMPRESSION_MAX_DIMENSION,
+		);
+		expect(saved.type).toBe('image/webp');
+		expect(saved.name).toBe('large.webp');
+		expect(saved.size).toBe(compressedBytes.length);
+
+		fileInfoService.getFileInfo.mockResolvedValueOnce(makeFileInfo({
+			type: { mime: 'image/webp', ext: 'webp' },
+			size: 600 * 1024,
+		}));
+		imageProcessingService.convertStaticImageToWebp.mockResolvedValueOnce({
+			data: Buffer.alloc(650 * 1024, 7),
+			ext: 'webp',
+			type: 'image/webp',
+			width: 1500,
+			height: 1000,
+		});
+
+		const kept = await service.addFile({
+			user: { id: 'user-1', host: null },
+			path: '/tmp/already-tight.webp',
+			name: 'already-tight.webp',
+		});
+
+		expect(kept.type).toBe('image/webp');
+		expect(kept.name).toBe('already-tight.webp');
+		expect(kept.size).toBe(600 * 1024);
+	});
+
+	test('skips forced compression for animated images (image/apng, multi-page PNG, and animated WebP)', async () => {
+		fileInfoService.getFileInfo.mockResolvedValueOnce(makeFileInfo({
 			type: { mime: 'image/apng', ext: 'apng' },
 			size: 900 * 1024,
 		}));
@@ -294,11 +361,11 @@ describe('DriveService forced image compression', () => {
 		});
 		expect(imageProcessingService.convertStaticImageToWebp).not.toHaveBeenCalled();
 
-		fileInfoService.getFileInfo.mockResolvedValue(makeFileInfo({
+		fileInfoService.getFileInfo.mockResolvedValueOnce(makeFileInfo({
 			type: { mime: 'image/png', ext: 'png' },
 			size: 900 * 1024,
 		}));
-		imageProcessingService.convertStaticImageToWebp.mockResolvedValue(null);
+		imageProcessingService.convertStaticImageToWebp.mockResolvedValueOnce(null);
 		const saved = await service.addFile({
 			user: { id: 'user-1', host: null },
 			path: '/tmp/anim.png',
@@ -306,6 +373,19 @@ describe('DriveService forced image compression', () => {
 		});
 		expect(saved.type).toBe('image/png');
 		expect(saved.size).toBe(900 * 1024);
+
+		fileInfoService.getFileInfo.mockResolvedValueOnce(makeFileInfo({
+			type: { mime: 'image/webp', ext: 'webp' },
+			size: 900 * 1024,
+		}));
+		imageProcessingService.convertStaticImageToWebp.mockResolvedValueOnce(null);
+		const savedWebp = await service.addFile({
+			user: { id: 'user-1', host: null },
+			path: '/tmp/anim.webp',
+			name: 'anim.webp',
+		});
+		expect(savedWebp.type).toBe('image/webp');
+		expect(savedWebp.size).toBe(900 * 1024);
 	});
 
 	test('skips forced compression for system uploads (user: null), remote users, and link files', async () => {

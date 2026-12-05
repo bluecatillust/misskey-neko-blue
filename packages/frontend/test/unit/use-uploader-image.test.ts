@@ -123,23 +123,31 @@ describe('image compression policy helpers', () => {
 		expect(normalizeDefaultImageCompressionLevel(3)).toBe(3);
 	});
 
-	test('targets only static PNG and JPEG files >= 500 KiB', () => {
+	test('targets only static PNG, JPEG, and WebP files >= 500 KiB', () => {
 		expect(isForcedImageCompressionTarget({ size: FORCED_IMAGE_COMPRESSION_MIN_BYTES, type: 'image/png' }, false)).toBe(true);
 		expect(isForcedImageCompressionTarget({ size: FORCED_IMAGE_COMPRESSION_MIN_BYTES, type: 'image/jpeg' }, false)).toBe(true);
+		expect(isForcedImageCompressionTarget({ size: FORCED_IMAGE_COMPRESSION_MIN_BYTES, type: 'image/webp' }, false)).toBe(true);
 		expect(isForcedImageCompressionTarget({ size: FORCED_IMAGE_COMPRESSION_MIN_BYTES - 1, type: 'image/png' }, false)).toBe(false);
+		expect(isForcedImageCompressionTarget({ size: FORCED_IMAGE_COMPRESSION_MIN_BYTES - 1, type: 'image/webp' }, false)).toBe(false);
 		expect(isForcedImageCompressionTarget({ size: FORCED_IMAGE_COMPRESSION_MIN_BYTES, type: 'image/png' }, true)).toBe(false);
-		expect(isForcedImageCompressionTarget({ size: FORCED_IMAGE_COMPRESSION_MIN_BYTES, type: 'image/webp' }, false)).toBe(false);
+		expect(isForcedImageCompressionTarget({ size: FORCED_IMAGE_COMPRESSION_MIN_BYTES, type: 'image/webp' }, true)).toBe(false);
+		expect(isForcedImageCompressionTarget({ size: FORCED_IMAGE_COMPRESSION_MIN_BYTES, type: 'image/gif' }, false)).toBe(false);
 	});
 
 	test('resolves forced level when level is 0 on target images and allows 0 on non-targets', () => {
 		const bigPng = { size: FORCED_IMAGE_COMPRESSION_MIN_BYTES, type: 'image/png' };
+		const bigWebp = { size: FORCED_IMAGE_COMPRESSION_MIN_BYTES, type: 'image/webp' };
 		const smallPng = { size: FORCED_IMAGE_COMPRESSION_MIN_BYTES - 1, type: 'image/png' };
+		const smallWebp = { size: FORCED_IMAGE_COMPRESSION_MIN_BYTES - 1, type: 'image/webp' };
 
 		expect(resolveImageCompressionLevel(0, bigPng, false, 1)).toBe(1);
 		expect(resolveImageCompressionLevel(0, bigPng, false, 0)).toBe(2);
+		expect(resolveImageCompressionLevel(0, bigWebp, false, 1)).toBe(1);
 		expect(resolveImageCompressionLevel(3, bigPng, false, 1)).toBe(3);
 		expect(resolveImageCompressionLevel(0, smallPng, false, 2)).toBe(0);
+		expect(resolveImageCompressionLevel(0, smallWebp, false, 2)).toBe(0);
 		expect(resolveImageCompressionLevel(0, bigPng, true, 2)).toBe(0);
+		expect(resolveImageCompressionLevel(0, bigWebp, true, 2)).toBe(0);
 	});
 });
 
@@ -168,24 +176,51 @@ describe('image uploader forced compression integration', () => {
 		expect(getCompressMenuChildren(uploader).some(entry => entry.text === 'none')).toBe(false);
 	});
 
-	test('keeps original file when compressed output is not smaller than original', async () => {
-		const original = makeFile(FORCED_IMAGE_COMPRESSION_MIN_BYTES, 'flat.png', 'image/png');
+	test('hides "none" option, allows low/medium/high, and compresses static WebP >= 500 KiB', async () => {
+		const uploader = setupUploader();
+		uploader.addFiles([makeFile(800 * 1024, 'large.webp', 'image/webp')]);
+		await settle();
+
+		const children = getCompressMenuChildren(uploader);
+		expect(children.some(entry => entry.text === 'none')).toBe(false);
+		expect(children.map(entry => entry.text)).toEqual(['low', 'medium', 'high']);
+
+		children.find(entry => entry.text === 'low').action();
+		await settle();
+		expect(uploader.items.value[0].compressionLevel).toBe(1);
+		expect(state.compress).toHaveBeenLastCalledWith(expect.any(File), expect.objectContaining({
+			mimeType: 'image/webp',
+			maxWidth: 2000,
+			maxHeight: 2000,
+			quality: 0.85,
+		}));
+
+		await uploader.upload();
+		expect(state.upload.mock.calls[0][0].type).toBe('image/webp');
+		expect(state.upload.mock.calls[0][1].name).toBe('large.webp');
+	});
+
+	test('keeps original file when compressed output is not smaller than original (PNG and WebP)', async () => {
+		const originalPng = makeFile(FORCED_IMAGE_COMPRESSION_MIN_BYTES, 'flat.png', 'image/png');
+		const originalWebp = makeFile(FORCED_IMAGE_COMPRESSION_MIN_BYTES, 'flat.webp', 'image/webp');
 		state.compress.mockResolvedValue(new Blob([new Uint8Array(FORCED_IMAGE_COMPRESSION_MIN_BYTES + 1024)], { type: 'image/webp' }));
 
 		const uploader = setupUploader();
-		uploader.addFiles([original]);
+		uploader.addFiles([originalPng, originalWebp]);
 		await settle();
 
 		await uploader.upload();
-		expect(state.upload.mock.calls[0][0]).toBe(original);
+		expect(state.upload.mock.calls[0][0]).toBe(originalPng);
 		expect(state.upload.mock.calls[0][1].name).toBe('flat.png');
+		expect(state.upload.mock.calls[1][0]).toBe(originalWebp);
+		expect(state.upload.mock.calls[1][1].name).toBe('flat.webp');
 	});
 
-	test('allows selecting "none" for PNG < 500 KiB and WebP >= 500 KiB', async () => {
+	test('allows selecting "none" for PNG < 500 KiB and WebP < 500 KiB', async () => {
 		const uploader = setupUploader();
 		const smallPng = makeFile(FORCED_IMAGE_COMPRESSION_MIN_BYTES - 1, 'small.png', 'image/png');
-		const largeWebp = makeFile(800 * 1024, 'large.webp', 'image/webp');
-		uploader.addFiles([smallPng, largeWebp]);
+		const smallWebp = makeFile(FORCED_IMAGE_COMPRESSION_MIN_BYTES - 1, 'small.webp', 'image/webp');
+		uploader.addFiles([smallPng, smallWebp]);
 		await settle();
 
 		const smallNoneOption = getCompressMenuChildren(uploader, 0).find(entry => entry.text === 'none');
@@ -202,21 +237,24 @@ describe('image uploader forced compression integration', () => {
 
 		await uploader.upload();
 		expect(state.upload.mock.calls[0][0]).toBe(smallPng);
-		expect(state.upload.mock.calls[1][0]).toBe(largeWebp);
+		expect(state.upload.mock.calls[1][0]).toBe(smallWebp);
 	});
 
-	test('skips compression and keeps "none" available for animated PNG >= 500 KiB', async () => {
+	test('skips compression and keeps "none" available for animated PNG and animated WebP >= 500 KiB', async () => {
 		state.isAnimated.mockResolvedValue(true);
 		const apng = makeFile(700 * 1024, 'animated.png', 'image/png');
+		const awebp = makeFile(700 * 1024, 'animated.webp', 'image/webp');
 
 		const uploader = setupUploader();
-		uploader.addFiles([apng]);
+		uploader.addFiles([apng, awebp]);
 		await settle();
 
 		expect(state.compress).not.toHaveBeenCalled();
-		expect(getCompressMenuChildren(uploader).some(entry => entry.text === 'none')).toBe(true);
+		expect(getCompressMenuChildren(uploader, 0).some(entry => entry.text === 'none')).toBe(true);
+		expect(getCompressMenuChildren(uploader, 1).some(entry => entry.text === 'none')).toBe(true);
 
 		await uploader.upload();
 		expect(state.upload.mock.calls[0][0]).toBe(apng);
+		expect(state.upload.mock.calls[1][0]).toBe(awebp);
 	});
 });

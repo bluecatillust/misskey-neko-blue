@@ -895,9 +895,9 @@ export function useUploader(options: {
 
 			try {
 				const result = await readAndCompressImage(preprocessedFile, config);
-				if (result.size < preprocessedFile.size || preprocessedFile.type === 'image/webp') {
+				if (result.size < preprocessedFile.size || (preprocessedFile.type === 'image/webp' && config.mimeType !== 'image/webp')) {
 					// The compression may not always reduce the file size
-					// (and WebP is not browser safe yet)
+					// (and convert WebP when the browser cannot encode WebP)
 					preprocessedFile = result;
 					item.compressedSize = result.size;
 					item.suffix = '.' + mimeTypeMap[config.mimeType];

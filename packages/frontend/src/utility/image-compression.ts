@@ -11,6 +11,7 @@ export const DEFAULT_FORCED_IMAGE_COMPRESSION_LEVEL: ForcedImageCompressionLevel
 export const FORCED_IMAGE_COMPRESSION_MIME_TYPES = new Set([
 	'image/png',
 	'image/jpeg',
+	'image/webp',
 ]);
 
 export function normalizeDefaultImageCompressionLevel(level: number | null | undefined): ForcedImageCompressionLevel {
