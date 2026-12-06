@@ -20,6 +20,7 @@ import {
 	isMediaEffectSupportedMime,
 	normalizeMediaEffect,
 	parseFlashTextWords,
+	selectInitialMediaEffectFileIndex,
 } from '@/utility/media-effect.js';
 import {
 	acquireSeasonalEffectPause,
@@ -138,6 +139,24 @@ describe('media-effect catalog and helpers', () => {
 			properties: { mediaEffect: { kind: 'sparkle', intensity: 'normal' } },
 		})).toBeNull();
 		expect(normalizeMediaEffect({ kind: 'unknown', intensity: 'normal' })).toBeNull();
+	});
+
+	test('selects initial effected file prioritizing non-sensitive media', () => {
+		expect(selectInitialMediaEffectFileIndex([
+			{ type: 'image/webp', isSensitive: false, properties: {} },
+			{ type: 'image/webp', isSensitive: true, properties: { mediaEffect: { kind: 'sparkle', intensity: 'normal' } } },
+			{ type: 'video/mp4', isSensitive: false, properties: { mediaEffect: { kind: 'pink-spotlight', intensity: 'vivid' } } },
+		])).toBe(2);
+
+		expect(selectInitialMediaEffectFileIndex([
+			{ type: 'image/webp', isSensitive: false, properties: {} },
+			{ type: 'image/webp', isSensitive: true, properties: { mediaEffect: { kind: 'white-splash', intensity: 'normal' } } },
+		])).toBe(1);
+
+		expect(selectInitialMediaEffectFileIndex([
+			{ type: 'image/webp', isSensitive: false, properties: {} },
+			{ type: 'audio/mpeg', isSensitive: false, properties: { mediaEffect: { kind: 'sparkle', intensity: 'normal' } } },
+		])).toBe(-1);
 	});
 });
 

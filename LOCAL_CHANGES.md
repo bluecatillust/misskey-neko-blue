@@ -6,7 +6,7 @@ Misskey version used by `neko.blue`.
 ## Base version
 
 - Upstream project: <https://github.com/misskey-dev/misskey>
-- Misskey version: `2026.11.1-neko.blue.7` (upstream `2026.11.1`)
+- Misskey version: `2026.11.1-neko.blue.8` (upstream `2026.11.1`)
 - Upstream commit: `f14aeee1bdb6a97e8f5d1ff3ecfb570cc5ad608c`
 - License: GNU Affero General Public License v3.0 (`AGPL-3.0-only`)
 
@@ -907,6 +907,54 @@ forward/reverse `git apply --check`, TypeScript/Vue static checks, and
     `DriveFileMediaEffect.ts` (6/6), frontend Vitest (27 files / 288 tests),
     full `pnpm build`, `built/meta.json` (`2026.11.1-neko.blue.7`),
     `misskey.service` restart, and `/api/meta` (`2026.11.1-neko.blue.7`).
+
+- Dedicated media-effect viewer `/fx/:noteId` and ActivityPub federation link (`2026.11.1-neko.blue.8`):
+  - Files: `package.json`, `locales/ja-JP.yml`,
+    `packages/backend/src/misc/media-effect.ts`,
+    `packages/backend/src/core/activitypub/ApRendererService.ts`,
+    `packages/backend/src/server/web/ClientServerService.ts`,
+    `packages/backend/src/server/web/views/media-effect-note.tsx`,
+    `packages/backend/test/unit/core/DriveFileMediaEffect.ts`,
+    `packages/frontend/src/pages/media-effect-note.vue`,
+    `packages/frontend/src/router.definition.ts`,
+    `packages/frontend/src/utility/media-effect.ts`,
+    `packages/frontend/test/unit/media-effect.test.ts`,
+    `packages/i18n/src/autogen/locale.ts`.
+  - Adds a non-ActivityPub HTML route `/fx/:note` returning HTTP 200 HTML with
+    `X-Robots-Tag: noindex, nofollow` (plus `noai, noimageai` when the author's
+    `preventAiLearning` is enabled), no `og:image` / `twitter:card`, no
+    `<link rel="alternate" type="application/activity+json">`, and no HTTP
+    redirect to `/notes/:note`, ensuring remote Fediverse servers and clients
+    open `neko.blue` externally instead of intercepting it as a remote Note.
+  - Appends a one-line federation link (`✨ エフェクト付きで見る: https://neko.blue/fx/<noteId>`)
+    exclusively inside `ApRendererService.renderNote()` (never mutating local
+    note DB rows or local timelines) when `visibility` is `public` or `home`,
+    `!localOnly`, `meta.ugcVisibilityForVisitor !== 'none'`, the author does
+    not require sign-in or time-hide the note, and at least one attached image
+    or video has a valid `mediaEffect` and `isSensitive === false`. Uses MFM
+    silent link syntax `?[url](url)` in `_misskey_content` / `source.content`
+    to suppress duplicate URL preview cards on remote Misskey servers and
+    `<a href="url">url</a>` in `content` HTML for Mastodon and other servers.
+  - Adds the `/fx/:noteId` frontend theater viewer (`media-effect-note.vue`):
+    dark/light switchable stage with 60fps `lightbox`-mode effect rendering
+    (fullscreen-scoped effects span the stage; frame-scoped effects hug media
+    bounds; global seasonal effects auto-pause while playing), carousel
+    controls and thumbnails for multi-media posts, author/body/timestamp card
+    with an "open original note" button, automatic redirect to `/notes/:noteId`
+    when a public note has no effected media, CW folding by default, and full
+    enforcement of `sensitive-file.ts` (never loading sensitive media sources
+    or playing effects for logged-out guests; prompting sign-in on tap).
+  - Validation (synced final patch SHA-256
+    `3f50a7ce8654948c7bfd63839b7b909abc73739eb3ed1ec8f5601cd34267f3ad`, synced
+    for TypeORM 1.x object `select` and typed `router.replace`): PASS on the
+    VPS (`Node.js 26.13.1`, `pnpm 12.20.0`) for `i18n verify/build`,
+    `backend/frontend typecheck` (0 errors), changed/new file ESLint (5 backend
+    and 4 frontend files, 0 errors), backend `DriveFileMediaEffect.ts` (12/12),
+    frontend Vitest (27 files / 290 tests), full `pnpm build`, `built/meta.json`
+    (`2026.11.1-neko.blue.8`), `misskey.service` restart, `/api/meta`
+    (`2026.11.1-neko.blue.8`), and live `GET /fx/test` with
+    `Accept: application/activity+json` (HTTP 200 `text/html`,
+    `X-Robots-Tag: noindex, nofollow`, no `og:image`, no `activity+json`).
 
 ## Build and configuration
 

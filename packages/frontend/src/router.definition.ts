@@ -599,6 +599,10 @@ export const ROUTE_DEF = [{
 	component: page(() => import('@/pages/media-effects-preview.vue')),
 	loginRequired: false,
 }, {
+	path: '/fx/:noteId',
+	component: page(() => import('@/pages/media-effect-note.vue')),
+	loginRequired: false,
+}, {
 	path: '/debug',
 	component: page(() => import('@/pages/debug.vue')),
 	loginRequired: false,

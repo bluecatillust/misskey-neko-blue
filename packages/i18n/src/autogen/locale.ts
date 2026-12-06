@@ -13855,7 +13855,7 @@ export interface Locale extends ILocale {
          */
         "previewPageDescription": string;
         /**
-         * エフェクトは自サーバー内でのみ表示され、他サーバーへの連合通信には影響しません。
+         * エフェクトは自サーバー内でのみ表示されます。他サーバーへの連合時は、公開・ホームの非センシティブ投稿に専用閲覧リンク（/fx/…）が自動で添えられます。
          */
         "federationNote": string;
         /**
@@ -13882,5 +13882,37 @@ export interface Locale extends ILocale {
          * 文字の大きさ
          */
         "flashTextSize": string;
+        /**
+         * メディアエフェクト
+         */
+        "viewerPageTitle": string;
+        /**
+         * 元のノートを見る
+         */
+        "openOriginalNote": string;
+        /**
+         * この投稿は見つからないか、閲覧できません。
+         */
+        "viewerNotFound": string;
+        /**
+         * この投稿を見るにはログインが必要です。
+         */
+        "viewerSigninRequired": string;
+        /**
+         * ダーク背景
+         */
+        "stageThemeDark": string;
+        /**
+         * ライト背景
+         */
+        "stageThemeLight": string;
+        /**
+         * 前のメディア
+         */
+        "previousMedia": string;
+        /**
+         * 次のメディア
+         */
+        "nextMedia": string;
     };
 }

@@ -308,3 +308,14 @@ export function formatMediaEffectTooltip(effect: MediaEffectConfig | null | unde
 	if (effect == null) return '';
 	return `エフェクト: ${formatMediaEffectSummary(effect)}`;
 }
+
+export function selectInitialMediaEffectFileIndex(
+	files: readonly Pick<Misskey.entities.DriveFile, 'type' | 'isSensitive' | 'properties'>[],
+): number {
+	const firstPublicEffected = files.findIndex((file) =>
+		!file.isSensitive && getDriveFileMediaEffect(file) != null,
+	);
+	if (firstPublicEffected !== -1) return firstPublicEffected;
+
+	return files.findIndex((file) => getDriveFileMediaEffect(file) != null);
+}

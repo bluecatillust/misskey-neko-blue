@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { escapeHtml } from '@/misc/escape-html.js';
+
 export const MEDIA_EFFECT_KINDS = [
 	'sparkle',
 	'magic-aura',
@@ -154,4 +156,45 @@ export function mergeDriveFilePropertiesWithMediaEffect<T extends Record<string,
 		}
 	}
 	return next as T & { mediaEffect?: DriveFileMediaEffect };
+}
+
+export const MEDIA_EFFECT_FEDERATION_LABEL = '✨ エフェクト付きで見る';
+
+export type MediaEffectFileCandidate = {
+	type: string | null | undefined;
+	isSensitive?: boolean;
+	properties?: {
+		mediaEffect?: unknown;
+	} | null;
+};
+
+export function hasPublicMediaEffectFile(files: readonly MediaEffectFileCandidate[]): boolean {
+	return files.some((file) =>
+		isMediaEffectSupportedMime(file.type) &&
+		file.isSensitive !== true &&
+		normalizeDriveFileMediaEffect(file.properties?.mediaEffect) != null,
+	);
+}
+
+export function buildMediaEffectViewerUrl(instanceUrl: string, noteId: string): string {
+	const base = instanceUrl.replace(/\/+$/, '');
+	return `${base}/fx/${encodeURIComponent(noteId)}`;
+}
+
+export function buildMediaEffectFederationNotice(
+	instanceUrl: string,
+	noteId: string,
+	hasExistingText: boolean,
+): { url: string; mfm: string; html: string } {
+	const url = buildMediaEffectViewerUrl(instanceUrl, noteId);
+	const mfmPrefix = hasExistingText ? '\n\n' : '';
+	const htmlPrefix = hasExistingText ? '<br><br>' : '';
+	const escapedLabel = escapeHtml(MEDIA_EFFECT_FEDERATION_LABEL);
+	const escapedUrl = escapeHtml(url);
+
+	return {
+		url,
+		mfm: `${mfmPrefix}${MEDIA_EFFECT_FEDERATION_LABEL}: ?[${url}](${url})`,
+		html: `${htmlPrefix}<span class="media-effect-link">${escapedLabel}: <a href="${escapedUrl}" rel="nofollow noopener">${escapedUrl}</a></span>`,
+	};
 }

@@ -49,6 +49,7 @@ import { BasePage } from './views/base.js';
 import { htmlToPlainText } from '@/misc/html-to-plain-text.js';
 import { UserPage } from './views/user.js';
 import { NotePage } from './views/note.js';
+import { MediaEffectNotePage } from './views/media-effect-note.js';
 import { PagePage } from './views/page.js';
 import { ClipPage } from './views/clip.js';
 import { FlashPage } from './views/flash.js';
@@ -619,6 +620,34 @@ export class ClientServerService {
 			} else {
 				return await renderBase(reply);
 			}
+		});
+
+		// Media effect dedicated viewer (plain HTML only; never ActivityPub or redirect to /notes/:note)
+		fastify.get<{ Params: { note: string; } }>('/fx/:note', async (request, reply) => {
+			const note = await this.notesRepository.findOne({
+				where: {
+					id: request.params.note,
+					visibility: In(['public', 'home']),
+				},
+				select: { id: true, userId: true },
+			});
+
+			let preventAiLearning = false;
+			if (note) {
+				const profile = await this.userProfilesRepository.findOne({
+					where: { userId: note.userId },
+					select: { userId: true, preventAiLearning: true },
+				});
+				preventAiLearning = profile?.preventAiLearning === true;
+			}
+
+			reply.header('Cache-Control', 'public, max-age=15');
+			reply.header('X-Robots-Tag', preventAiLearning ? 'noindex, nofollow, noai, noimageai' : 'noindex, nofollow');
+
+			return await HtmlTemplateService.replyHtml(reply, MediaEffectNotePage({
+				...(await this.htmlTemplateService.getCommonData()),
+				preventAiLearning,
+			}));
 		});
 
 		// Page

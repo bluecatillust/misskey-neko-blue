@@ -30,6 +30,8 @@ import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { IdService } from '@/core/IdService.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { escapeHtml } from '@/misc/escape-html.js';
+import { buildMediaEffectFederationNotice, hasPublicMediaEffectFile } from '@/misc/media-effect.js';
+import { shouldHideNoteByTime } from '@/misc/should-hide-note-by-time.js';
 import { JsonLdService } from './JsonLdService.js';
 import { ApMfmService } from './ApMfmService.js';
 import { CONTEXT } from './misc/contexts.js';
@@ -439,18 +441,46 @@ export class ApRendererService {
 			poll = await this.pollsRepository.findOneBy({ noteId: note.id });
 		}
 
-		let extraHtml: string | null = null;
+		const publishedAt = this.idService.parse(note.id).date;
+		let mediaEffectNotice: { url: string; mfm: string; html: string } | null = null;
+		if (
+			(note.visibility === 'public' || note.visibility === 'home') &&
+			!note.localOnly &&
+			this.meta.ugcVisibilityForVisitor !== 'none' &&
+			hasPublicMediaEffectFile(files)
+		) {
+			const author = note.user ?? await this.usersRepository.findOneBy({ id: note.userId });
+			const authorAllowsVisitorView =
+				author != null &&
+				!author.requireSigninToViewContents &&
+				!shouldHideNoteByTime(author.makeNotesFollowersOnlyBefore, publishedAt) &&
+				!shouldHideNoteByTime(author.makeNotesHiddenBefore, publishedAt);
+			if (authorAllowsVisitorView) {
+				mediaEffectNotice = buildMediaEffectFederationNotice(this.config.url, note.id, text.trim().length > 0);
+			}
+		}
+
+		const extraHtmlParts: string[] = [];
+
+		if (mediaEffectNotice != null) {
+			extraHtmlParts.push(mediaEffectNotice.html);
+		}
 
 		if (quote != null) {
 			// Append quote link as `<br><br><span class="quote-inline">RE: <a href="...">...</a></span>`
 			// the class name `quote-inline` is used in non-misskey clients for styling quote notes.
 			// For compatibility, the span part should be kept as possible.
-			extraHtml = `<br><br><span class="quote-inline">RE: <a href="${escapeHtml(quote)}">${escapeHtml(quote)}</a></span>`;
+			extraHtmlParts.push(`<br><br><span class="quote-inline">RE: <a href="${escapeHtml(quote)}">${escapeHtml(quote)}</a></span>`);
 		}
+
+		const extraHtml = extraHtmlParts.length > 0 ? extraHtmlParts.join('') : null;
 
 		const summary = note.cw === '' ? String.fromCharCode(0x200B) : note.cw;
 
 		const { content, noMisskeyContent } = this.apMfmService.getNoteHtml(note, extraHtml);
+		const federatedText = mediaEffectNotice != null
+			? `${text.trim().length > 0 ? text : ''}${mediaEffectNotice.mfm}`
+			: text;
 
 		const emojis = await this.getEmojis(note.emojis);
 		const apemojis = emojis.filter(emoji => !emoji.localOnly).map(emoji => this.renderEmoji(emoji));
@@ -481,15 +511,15 @@ export class ApRendererService {
 			summary: summary ?? undefined,
 			content: content ?? undefined,
 			...(noMisskeyContent ? {} : {
-				_misskey_content: text,
+				_misskey_content: federatedText,
 				source: {
-					content: text,
+					content: federatedText,
 					mediaType: 'text/x.misskeymarkdown',
 				},
 			}),
 			_misskey_quote: quote,
 			quoteUrl: quote,
-			published: this.idService.parse(note.id).date.toISOString(),
+			published: publishedAt.toISOString(),
 			to,
 			cc,
 			inReplyTo,
