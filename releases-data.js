@@ -10,6 +10,43 @@ window.NEKO_RELEASES_META = {
 
 window.NEKO_RELEASES = [
 	{
+		version: '2026.11.1-neko.blue.8',
+		date: '2026-12-06',
+		commit: '2141be35878411f834bb2bc2016b5c7bfed22c79',
+		categories: ['feature', 'improve'],
+		title: '他サーバー向け「メディアエフェクト専用ビュー（/fx/…）」＆自動案内リンクを追加',
+		summary: '他サーバー（Mastodon や他の Misskey サーバー等）へ連合されたエフェクト付き投稿から、ワンクリックで neko.blue のエフェクト演出を見られる専用ビュー画面（/fx/<noteId>）と、連合時のみ自動で添えられる案内リンクを追加しました。',
+		highlights: [
+			{
+				label: '他サーバーから確実に開ける専用 URL（/fx/<noteId>）',
+				text: 'ActivityPub ノートとは別パスの短い通常 Web ページとして応答するため、他サーバーやクライアントに自サイト内投稿として引き込まれず、確実に別タブ／ブラウザで neko.blue のエフェクト付き表示を開けます。',
+			},
+			{
+				label: '連合時だけ 1 行の案内リンクを自動付与',
+				text: '公開・ホームかつ未ログイン閲覧可能な非センシティブのエフェクト付き投稿に限り、他サーバーへ送るデータにだけ「✨ エフェクト付きで見る: https://neko.blue/fx/…」を添えます。neko.blue 本体のタイムライン表示や保存本文は一切変わりません。',
+			},
+			{
+				label: '大きく綺麗に見せるシアターステージ UI',
+				text: 'ダーク基調の鑑賞ステージ（ライト／ダーク背景切替付き）でエフェクトを 60fps 再生します。複数枚メディアは左右矢印・キーボード・下部サムネで切り替えでき、下部には投稿者・日時・本文と「元のノートを見る」ボタンを配置しています。',
+			},
+			{
+				label: 'CW・センシティブ・プライバシー保護',
+				text: 'CW は初期折りたたみ、センシティブメディアは既存の neko.blue 仕様どおり未ログイン時は画像・動画自体を読み込まずタップでログイン案内を表示します。エフェクト付きメディアがすべてセンシティブな投稿や、ログイン必須設定のユーザーの投稿には連合リンクを付けません。',
+			},
+		],
+		links: [
+			{
+				label: 'メディアエフェクト プレビューを試す',
+				url: 'https://neko.blue/media-effects-preview',
+			},
+		],
+		techNotes: [
+			'ApRendererService.renderNote() で連合出力時のみ付与（Misskey 向け _misskey_content はサイレントリンク ?[url](url) でカード重複を抑止、HTML は <a href="url">url</a>、DBマイグレーション不要）',
+			'/fx/:note は HTTP 200 HTML 応答（ActivityPub JSON・HTTP リダイレクト・og:image・activity+json alternate リンクなし、X-Robots-Tag: noindex, nofollow および投稿者の AI 学習拒否設定時は noai, noimageai を付与）',
+			'エフェクトのない公開ノートで /fx/:noteId が開かれた場合は /notes/:noteId へ自動移動',
+		],
+	},
+	{
 		version: '2026.11.1-neko.blue.7.1',
 		date: '2026-12-05',
 		commit: '7c25bd2f3aa11ace8131985a03741e3833993fa0',
