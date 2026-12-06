@@ -10,6 +10,7 @@ import {
 	MEDIA_EFFECT_KINDS,
 	buildMediaEffectFederationNotice,
 	buildMediaEffectViewerUrl,
+	hasMediaEffectFile,
 	hasPublicMediaEffectFile,
 	isMediaEffectSupportedMime,
 	mergeDriveFilePropertiesWithMediaEffect,
@@ -295,7 +296,20 @@ describe('media-effect federation viewer link', () => {
 		expect(withoutText.html).toBe(`<span class="media-effect-link">${MEDIA_EFFECT_FEDERATION_LABEL}: <a href="https://neko.blue/fx/abc123" rel="nofollow noopener">https://neko.blue/fx/abc123</a></span>`);
 	});
 
-	test('detects non-sensitive effected media files accurately', () => {
+	test('detects effected media files accurately (including sensitive and non-sensitive helpers)', () => {
+		expect(hasMediaEffectFile([
+			{ type: 'image/webp', isSensitive: false, properties: { mediaEffect: { kind: 'pink-spotlight', intensity: 'normal' } } },
+		])).toBe(true);
+		expect(hasMediaEffectFile([
+			{ type: 'image/webp', isSensitive: true, properties: { mediaEffect: { kind: 'pink-spotlight', intensity: 'normal' } } },
+		])).toBe(true);
+		expect(hasMediaEffectFile([
+			{ type: 'audio/mpeg', isSensitive: false, properties: { mediaEffect: { kind: 'sparkle', intensity: 'normal' } } },
+		])).toBe(false);
+		expect(hasMediaEffectFile([
+			{ type: 'image/png', isSensitive: false, properties: {} },
+		])).toBe(false);
+
 		expect(hasPublicMediaEffectFile([
 			{ type: 'image/webp', isSensitive: false, properties: { mediaEffect: { kind: 'pink-spotlight', intensity: 'normal' } } },
 		])).toBe(true);
@@ -306,12 +320,6 @@ describe('media-effect federation viewer link', () => {
 			{ type: 'image/webp', isSensitive: true, properties: { mediaEffect: { kind: 'pink-spotlight', intensity: 'normal' } } },
 			{ type: 'video/mp4', isSensitive: false, properties: { mediaEffect: { kind: 'flash-text', intensity: 'vivid', text: 'LIVE!' } } },
 		])).toBe(true);
-		expect(hasPublicMediaEffectFile([
-			{ type: 'audio/mpeg', isSensitive: false, properties: { mediaEffect: { kind: 'sparkle', intensity: 'normal' } } },
-		])).toBe(false);
-		expect(hasPublicMediaEffectFile([
-			{ type: 'image/png', isSensitive: false, properties: {} },
-		])).toBe(false);
 	});
 
 	function createRendererHarness(options: {
@@ -434,14 +442,17 @@ describe('media-effect federation viewer link', () => {
 		expect(rendered._misskey_content).toContain('?[https://neko.blue/fx/note-fx-1](https://neko.blue/fx/note-fx-1)');
 	});
 
-	test('omits /fx/:noteId link for sensitive-only, private, signin-required, or non-effect notes', async () => {
-		// All effected files sensitive
+	test('includes /fx/:noteId link for sensitive effected notes and omits it for private, signin-required, or non-effect notes', async () => {
+		// All effected files sensitive => included with unified label
 		const sensitiveHarness = createRendererHarness({
 			files: [makeEffectFile({ isSensitive: true })],
 		});
 		const sensitiveNote = await sensitiveHarness.renderer.renderNote(makeNote());
-		expect(sensitiveNote.content).not.toContain('/fx/');
-		expect(sensitiveNote._misskey_content ?? '').not.toContain('/fx/');
+		expect(sensitiveNote._misskey_content).toBe(
+			`イラスト描きました！\n\n${MEDIA_EFFECT_FEDERATION_LABEL}: ?[https://neko.blue/fx/note-fx-1](https://neko.blue/fx/note-fx-1)`,
+		);
+		expect(sensitiveNote.content).toContain('href="https://neko.blue/fx/note-fx-1"');
+		expect(sensitiveNote.sensitive).toBe(true);
 
 		// Mixed: 1 sensitive + 1 non-sensitive effected => included
 		const mixedHarness = createRendererHarness({

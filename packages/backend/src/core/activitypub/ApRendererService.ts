@@ -30,7 +30,7 @@ import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { IdService } from '@/core/IdService.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { escapeHtml } from '@/misc/escape-html.js';
-import { buildMediaEffectFederationNotice, hasPublicMediaEffectFile } from '@/misc/media-effect.js';
+import { buildMediaEffectFederationNotice, hasMediaEffectFile } from '@/misc/media-effect.js';
 import { shouldHideNoteByTime } from '@/misc/should-hide-note-by-time.js';
 import { JsonLdService } from './JsonLdService.js';
 import { ApMfmService } from './ApMfmService.js';
@@ -447,7 +447,7 @@ export class ApRendererService {
 			(note.visibility === 'public' || note.visibility === 'home') &&
 			!note.localOnly &&
 			this.meta.ugcVisibilityForVisitor !== 'none' &&
-			hasPublicMediaEffectFile(files)
+			hasMediaEffectFile(files)
 		) {
 			const author = note.user ?? await this.usersRepository.findOneBy({ id: note.userId });
 			const authorAllowsVisitorView =

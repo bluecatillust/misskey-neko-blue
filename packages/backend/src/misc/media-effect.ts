@@ -168,6 +168,13 @@ export type MediaEffectFileCandidate = {
 	} | null;
 };
 
+export function hasMediaEffectFile(files: readonly MediaEffectFileCandidate[]): boolean {
+	return files.some((file) =>
+		isMediaEffectSupportedMime(file.type) &&
+		normalizeDriveFileMediaEffect(file.properties?.mediaEffect) != null,
+	);
+}
+
 export function hasPublicMediaEffectFile(files: readonly MediaEffectFileCandidate[]): boolean {
 	return files.some((file) =>
 		isMediaEffectSupportedMime(file.type) &&

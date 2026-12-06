@@ -956,6 +956,34 @@ forward/reverse `git apply --check`, TypeScript/Vue static checks, and
     `Accept: application/activity+json` (HTTP 200 `text/html`,
     `X-Robots-Tag: noindex, nofollow`, no `og:image`, no `activity+json`).
 
+- Allow guest click-to-reveal of sensitive media on `/fx/:noteId` and include sensitive effected posts in federation links (`2026.11.1-neko.blue.8.1`, app version remains `2026.11.1-neko.blue.8`):
+  - Files: `locales/ja-JP.yml`,
+    `packages/backend/src/core/activitypub/ApRendererService.ts`,
+    `packages/backend/src/misc/media-effect.ts`,
+    `packages/backend/test/unit/core/DriveFileMediaEffect.ts`,
+    `packages/frontend/src/pages/media-effect-note.vue`,
+    `packages/i18n/src/autogen/locale.ts`.
+  - Extends `ApRendererService.renderNote()` via `hasMediaEffectFile()` so
+    public/home notes with sensitive effected media also receive the unified
+    federation link (`✨ エフェクト付きで見る: https://neko.blue/fx/<noteId>`),
+    while continuing to exclude private/local-only/signin-required/time-hidden
+    and non-effected notes.
+  - Updates `/fx/:noteId` (`media-effect-note.vue`) so logged-out visitors still
+    see sensitive attachments behind the initial cover with no media source
+    loaded and effects paused, and can reveal attachments in effected notes with
+    a single click without signing in. Signed-in users continue to follow
+    `canRevealFile()` preferences, non-effected notes still redirect to
+    `/notes/:noteId`, and normal timelines / `/notes/:noteId` retain the
+    existing `sensitive-file.ts` login-required restriction unchanged.
+  - Validation (`2026.11.1-neko.blue.8.1` patch SHA-256
+    `558cccf7b37fd13e2735b19579850beff77f30097a3fa759f5bb322cdee4136b`): PASS on
+    the VPS (`Node.js 26.13.1`, `pnpm 12.20.0`) for `sha256sum -c`,
+    `git apply --check`, `i18n verify/build`, `backend/frontend typecheck`
+    (0 errors), changed-file ESLint (0 errors), backend
+    `DriveFileMediaEffect.ts` (12/12), frontend Vitest (27 files / 290 tests),
+    full `pnpm build`, `built/meta.json` (`2026.11.1-neko.blue.8`), and
+    `misskey.service` restart.
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.11.1.

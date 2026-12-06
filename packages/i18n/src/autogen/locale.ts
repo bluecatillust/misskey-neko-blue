@@ -13855,7 +13855,7 @@ export interface Locale extends ILocale {
          */
         "previewPageDescription": string;
         /**
-         * エフェクトは自サーバー内でのみ表示されます。他サーバーへの連合時は、公開・ホームの非センシティブ投稿に専用閲覧リンク（/fx/…）が自動で添えられます。
+         * エフェクトは自サーバー内でのみ表示されます。他サーバーへの連合時は、公開・ホームの投稿に専用閲覧リンク（/fx/…）が自動で添えられます。
          */
         "federationNote": string;
         /**

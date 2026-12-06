@@ -321,7 +321,6 @@ const currentFile = computed<Misskey.entities.DriveFile | null>(() => {
 const isCwOpen = computed(() => appearNote.value?.cw == null || cwRevealed.value);
 
 function isFileHidden(file: Misskey.entities.DriveFile): boolean {
-	if (file.isSensitive && $i == null) return true;
 	return revealedMap.value[file.id] !== true;
 }
 
@@ -398,7 +397,7 @@ function stepSlide(delta: number) {
 async function onRevealCurrentFile() {
 	const file = currentFile.value;
 	if (file == null) return;
-	if (!(await canRevealFile(file))) {
+	if ($i != null && !(await canRevealFile(file))) {
 		return;
 	}
 	revealedMap.value = {
