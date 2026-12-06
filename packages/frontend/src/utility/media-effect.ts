@@ -319,3 +319,31 @@ export function selectInitialMediaEffectFileIndex(
 
 	return files.findIndex((file) => getDriveFileMediaEffect(file) != null);
 }
+
+export function resolveMediaEffectSwipeAxis(dx: number, dy: number): 'x' | 'y' | null {
+	const absX = Math.abs(dx);
+	const absY = Math.abs(dy);
+	if (absX < 10 && absY < 10) return null;
+	if (absX > absY * 1.15) return 'x';
+	return 'y';
+}
+
+export function resolveMediaEffectSwipeDelta(dx: number, elapsedMs: number): -1 | 0 | 1 {
+	const absX = Math.abs(dx);
+	if (absX >= 48 || (absX >= 24 && elapsedMs >= 0 && elapsedMs <= 260)) {
+		return dx < 0 ? 1 : -1;
+	}
+	return 0;
+}
+
+export function clampMediaEffectSwipeOffset(dx: number, maxOffset = 120): number {
+	if (maxOffset <= 0) return 0;
+	const sign = dx < 0 ? -1 : 1;
+	const absX = Math.abs(dx);
+	const softLimit = maxOffset * 0.65;
+	if (absX <= softLimit) {
+		return dx;
+	}
+	const damped = softLimit + (absX - softLimit) * 0.35;
+	return sign * Math.min(maxOffset, damped);
+}

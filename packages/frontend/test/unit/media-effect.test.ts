@@ -13,6 +13,7 @@ import {
 	MEDIA_EFFECT_TEXT_SPEEDS,
 	MEDIA_EFFECT_TEXT_STYLES,
 	canEditDriveFileMediaEffect,
+	clampMediaEffectSwipeOffset,
 	formatMediaEffectSummary,
 	formatMediaEffectTooltip,
 	getDriveFileMediaEffect,
@@ -20,6 +21,8 @@ import {
 	isMediaEffectSupportedMime,
 	normalizeMediaEffect,
 	parseFlashTextWords,
+	resolveMediaEffectSwipeAxis,
+	resolveMediaEffectSwipeDelta,
 	selectInitialMediaEffectFileIndex,
 } from '@/utility/media-effect.js';
 import {
@@ -157,6 +160,33 @@ describe('media-effect catalog and helpers', () => {
 			{ type: 'image/webp', isSensitive: false, properties: {} },
 			{ type: 'audio/mpeg', isSensitive: false, properties: { mediaEffect: { kind: 'sparkle', intensity: 'normal' } } },
 		])).toBe(-1);
+	});
+
+	test('resolves horizontal touch swipe axis, slide delta, and damped drag offset', () => {
+		// Small jitter stays undecided
+		expect(resolveMediaEffectSwipeAxis(5, 4)).toBeNull();
+		// Clear horizontal movement locks to x
+		expect(resolveMediaEffectSwipeAxis(-20, 8)).toBe('x');
+		expect(resolveMediaEffectSwipeAxis(18, -6)).toBe('x');
+		// Vertical or near-diagonal movement prefers page scroll (y)
+		expect(resolveMediaEffectSwipeAxis(12, 24)).toBe('y');
+		expect(resolveMediaEffectSwipeAxis(15, 14)).toBe('y');
+
+		// Left swipe advances (+1), right swipe goes back (-1)
+		expect(resolveMediaEffectSwipeDelta(-60, 400)).toBe(1);
+		expect(resolveMediaEffectSwipeDelta(52, 500)).toBe(-1);
+		// Fast flick with shorter distance still triggers
+		expect(resolveMediaEffectSwipeDelta(-28, 150)).toBe(1);
+		expect(resolveMediaEffectSwipeDelta(30, 200)).toBe(-1);
+		// Short slow drag snaps back
+		expect(resolveMediaEffectSwipeDelta(-30, 500)).toBe(0);
+		expect(resolveMediaEffectSwipeDelta(12, 100)).toBe(0);
+
+		// Damped clamp preserves sign and respects maxOffset
+		expect(clampMediaEffectSwipeOffset(40, 120)).toBe(40);
+		expect(clampMediaEffectSwipeOffset(-40, 120)).toBe(-40);
+		expect(clampMediaEffectSwipeOffset(500, 120)).toBe(120);
+		expect(clampMediaEffectSwipeOffset(-500, 120)).toBe(-120);
 	});
 });
 

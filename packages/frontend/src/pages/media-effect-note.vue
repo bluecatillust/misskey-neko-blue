@@ -39,8 +39,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 				{{ i18n.ts._mediaEffect.animatedImagesDisabledNote }}
 			</MkInfo>
 
-			<div :class="[$style.theaterStage, stageTheme === 'light' ? $style.stageLight : $style.stageDark]">
-				<div :class="$style.stageToolbar">
+			<div
+				:class="[$style.theaterStage, stageTheme === 'light' ? $style.stageLight : $style.stageDark, { [$style.swipeableStage]: mediaFiles.length > 1 }]"
+				@touchstart="onStageTouchStart"
+				@touchmove="onStageTouchMove"
+				@touchend="onStageTouchEnd"
+				@touchcancel="onStageTouchCancel"
+			>
+				<div :class="$style.stageToolbar" data-swipe-ignore="true">
 					<span v-if="mediaFiles.length > 1" :class="$style.counterPill">
 						{{ activeIndex + 1 }} / {{ mediaFiles.length }}
 					</span>
@@ -65,7 +71,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</button>
 				</div>
 
-				<div v-if="!isCwOpen" :class="$style.gateCover">
+				<div
+					v-if="!isCwOpen"
+					:class="[$style.gateCover, { [$style.swipeDragging]: isSwipeDragging }]"
+					:style="swipeTrackStyle"
+				>
 					<i class="ti ti-eye-off" :class="$style.gateIcon" aria-hidden="true"></i>
 					<div v-if="appearNote.cw" :class="$style.gateCwText">
 						<Mfm
@@ -75,16 +85,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 							:emojiUrls="appearNote.emojis"
 						/>
 					</div>
-					<MkCwButton
-						v-model="cwRevealed"
-						:text="appearNote.text"
-						:renote="appearNote.renote"
-						:files="appearNote.files"
-						:poll="appearNote.poll"
-					/>
+					<div data-swipe-ignore="true">
+						<MkCwButton
+							v-model="cwRevealed"
+							:text="appearNote.text"
+							:renote="appearNote.renote"
+							:files="appearNote.files"
+							:poll="appearNote.poll"
+						/>
+					</div>
 				</div>
 
-				<div v-else-if="isCurrentFileHidden" :class="$style.gateCover">
+				<div
+					v-else-if="isCurrentFileHidden"
+					:class="[$style.gateCover, { [$style.swipeDragging]: isSwipeDragging }]"
+					:style="swipeTrackStyle"
+				>
 					<button
 						type="button"
 						class="_button"
@@ -97,7 +113,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</button>
 				</div>
 
-				<div v-else :class="$style.stageViewport">
+				<div
+					v-else
+					:class="[$style.stageViewport, { [$style.swipeDragging]: isSwipeDragging }]"
+					:style="swipeTrackStyle"
+				>
 					<div :class="$style.mediaFrame">
 						<img
 							v-if="currentFile.type.startsWith('image/')"
@@ -106,7 +126,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							:alt="currentFile.comment ?? ''"
 							:class="$style.stageMedia"
 							@load="onMediaResized"
-							@click="triggerBurst"
+							@click="onStageImageClick"
 						/>
 						<video
 							v-else-if="currentFile.type.startsWith('video/')"
@@ -147,6 +167,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						class="_button"
 						:class="[$style.navBtn, $style.navPrev]"
 						:aria-label="i18n.ts._mediaEffect.previousMedia"
+						data-swipe-ignore="true"
 						@click="stepSlide(-1)"
 					>
 						<i class="ti ti-chevron-left"></i>
@@ -156,6 +177,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						class="_button"
 						:class="[$style.navBtn, $style.navNext]"
 						:aria-label="i18n.ts._mediaEffect.nextMedia"
+						data-swipe-ignore="true"
 						@click="stepSlide(1)"
 					>
 						<i class="ti ti-chevron-right"></i>
@@ -269,9 +291,12 @@ import { getStaticImageUrl } from '@/utility/media-proxy.js';
 import { canRevealFile, shouldHideFileByDefault } from '@/utility/sensitive-file.js';
 import { acquireSeasonalEffectPause } from '@/utility/seasonal-effect-controller.js';
 import {
+	clampMediaEffectSwipeOffset,
 	getDriveFileMediaEffect,
 	getMediaEffectMeta,
 	isMediaEffectSupportedMime,
+	resolveMediaEffectSwipeAxis,
+	resolveMediaEffectSwipeDelta,
 	selectInitialMediaEffectFileIndex,
 } from '@/utility/media-effect.js';
 import MkButton from '@/components/MkButton.vue';
@@ -296,12 +321,21 @@ const revealedMap = ref<Record<string, boolean>>({});
 const stageTheme = ref<'dark' | 'light'>('dark');
 const manualEffectOverride = ref(false);
 const burstTrigger = ref(0);
+const swipeOffsetX = ref(0);
+const isSwipeDragging = ref(false);
 
 const frameOverlayEl = useTemplateRef<InstanceType<typeof MkMediaEffectOverlay>>('frameOverlayEl');
 const fullscreenOverlayEl = useTemplateRef<InstanceType<typeof MkMediaEffectOverlay>>('fullscreenOverlayEl');
 
 let fetchSeq = 0;
 let releaseSeasonalPause: (() => void) | null = null;
+let touchTracking = false;
+let touchStartX = 0;
+let touchStartY = 0;
+let touchLastX = 0;
+let touchStartTime = 0;
+let touchAxis: 'x' | 'y' | null = null;
+let lastSwipeAt = 0;
 
 const appearNote = computed<Misskey.entities.Note | null>(() => {
 	if (note.value == null) return null;
@@ -351,6 +385,13 @@ const currentImageSrc = computed(() => {
 	return file.url;
 });
 
+const swipeTrackStyle = computed(() => {
+	if (swipeOffsetX.value === 0) return undefined;
+	return {
+		transform: `translate3d(${swipeOffsetX.value}px, 0, 0)`,
+	};
+});
+
 function getThumbImageSrc(file: Misskey.entities.DriveFile): string {
 	if (prefer.s.disableShowingAnimatedImages) {
 		return getStaticImageUrl(file.url);
@@ -362,6 +403,112 @@ function triggerBurst() {
 	if (shouldRunEffect.value) {
 		burstTrigger.value += 1;
 	}
+}
+
+function isRecentSwipe(): boolean {
+	return Date.now() - lastSwipeAt < 320;
+}
+
+function onStageImageClick() {
+	if (isRecentSwipe()) return;
+	triggerBurst();
+}
+
+function resetSwipeState() {
+	touchAxis = null;
+	isSwipeDragging.value = false;
+	swipeOffsetX.value = 0;
+}
+
+function onStageTouchStart(ev: TouchEvent) {
+	if (mediaFiles.value.length <= 1 || ev.touches.length !== 1) {
+		touchTracking = false;
+		resetSwipeState();
+		return;
+	}
+	const touch = ev.touches[0];
+	if (touch == null) return;
+	const target = ev.target instanceof HTMLElement ? ev.target : null;
+	if (target != null) {
+		if (target.closest('a, input, textarea, [data-swipe-ignore="true"]') != null) {
+			touchTracking = false;
+			resetSwipeState();
+			return;
+		}
+		// Keep native video seek bar / controls area responsive
+		if (target.tagName === 'VIDEO') {
+			const rect = target.getBoundingClientRect();
+			if (touch.clientY >= rect.bottom - 56) {
+				touchTracking = false;
+				resetSwipeState();
+				return;
+			}
+		}
+	}
+	touchTracking = true;
+	touchStartX = touch.clientX;
+	touchStartY = touch.clientY;
+	touchLastX = touch.clientX;
+	touchStartTime = Date.now();
+	touchAxis = null;
+	isSwipeDragging.value = false;
+	swipeOffsetX.value = 0;
+}
+
+function onStageTouchMove(ev: TouchEvent) {
+	if (!touchTracking) return;
+	if (ev.touches.length !== 1) {
+		touchTracking = false;
+		resetSwipeState();
+		return;
+	}
+	const touch = ev.touches[0];
+	if (touch == null) return;
+	const dx = touch.clientX - touchStartX;
+	const dy = touch.clientY - touchStartY;
+	if (touchAxis == null) {
+		const resolvedAxis = resolveMediaEffectSwipeAxis(dx, dy);
+		if (resolvedAxis == null) return;
+		touchAxis = resolvedAxis;
+		if (touchAxis === 'y') {
+			touchTracking = false;
+			resetSwipeState();
+			return;
+		}
+	}
+	if (touchAxis === 'x') {
+		if (ev.cancelable) {
+			ev.preventDefault();
+		}
+		touchLastX = touch.clientX;
+		isSwipeDragging.value = true;
+		swipeOffsetX.value = clampMediaEffectSwipeOffset(dx);
+	}
+}
+
+function onStageTouchEnd() {
+	if (!touchTracking) {
+		resetSwipeState();
+		return;
+	}
+	const wasHorizontal = touchAxis === 'x';
+	const dx = touchLastX - touchStartX;
+	const elapsedMs = Date.now() - touchStartTime;
+	touchTracking = false;
+	resetSwipeState();
+
+	if (wasHorizontal) {
+		lastSwipeAt = Date.now();
+		const delta = resolveMediaEffectSwipeDelta(dx, elapsedMs);
+		if (delta !== 0) {
+			stepSlide(delta);
+		}
+	}
+}
+
+function onStageTouchCancel() {
+	touchTracking = false;
+	resetSwipeState();
 }
 
 function onMediaResized() {
@@ -385,6 +532,7 @@ function toggleManualEffect() {
 function selectSlide(idx: number) {
 	if (mediaFiles.value.length === 0) return;
 	const clamped = ((idx % mediaFiles.value.length) + mediaFiles.value.length) % mediaFiles.value.length;
+	resetSwipeState();
 	activeIndex.value = clamped;
 	burstTrigger.value += 1;
 	onMediaResized();
@@ -395,6 +543,7 @@ function stepSlide(delta: number) {
 }
 
 async function onRevealCurrentFile() {
+	if (isRecentSwipe()) return;
 	const file = currentFile.value;
 	if (file == null) return;
 	if ($i != null && !(await canRevealFile(file))) {
@@ -417,6 +566,8 @@ function onSigninClick() {
 
 async function fetchNote() {
 	const seq = ++fetchSeq;
+	touchTracking = false;
+	resetSwipeState();
 	loading.value = true;
 	loadError.value = false;
 	signinRequired.value = false;
@@ -565,6 +716,10 @@ definePage(() => ({
 	box-shadow: 0 8px 30px rgba(0, 0, 0, 0.22);
 }
 
+.swipeableStage {
+	touch-action: pan-y;
+}
+
 .stageDark {
 	background: radial-gradient(circle at 50% 42%, #1a2133 0%, #0b0e16 78%);
 	color: #f3f6fb;
@@ -630,6 +785,7 @@ definePage(() => ({
 	justify-content: center;
 	width: 100%;
 	height: 100%;
+	transition: transform 180ms ease-out;
 }
 
 .mediaFrame {
@@ -677,6 +833,11 @@ definePage(() => ({
 	background: rgba(15, 20, 32, 0.72);
 	color: #fff;
 	backdrop-filter: blur(8px);
+	transition: transform 180ms ease-out;
+}
+
+.swipeDragging {
+	transition: none;
 }
 
 .gateIcon {

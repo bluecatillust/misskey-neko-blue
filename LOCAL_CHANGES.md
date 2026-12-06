@@ -984,6 +984,27 @@ forward/reverse `git apply --check`, TypeScript/Vue static checks, and
     full `pnpm build`, `built/meta.json` (`2026.11.1-neko.blue.8`), and
     `misskey.service` restart.
 
+- Mobile horizontal touch-swipe navigation on `/fx/:noteId` (`2026.11.1-neko.blue.8.2`, app version remains `2026.11.1-neko.blue.8`):
+  - Files: `packages/frontend/src/pages/media-effect-note.vue`,
+    `packages/frontend/src/utility/media-effect.ts`,
+    `packages/frontend/test/unit/media-effect.test.ts`.
+  - Adds horizontal touch-swipe slide switching on `/fx/:noteId` for multi-media
+    posts (`touch-action: pan-y` on the theater stage, finger-following damped
+    drag offset on visible media and CW/sensitive covers, axis locking so
+    vertical page scrolling is preserved, multi-touch pinch-zoom cancellation,
+    video bottom-56px controls exclusion, and 320ms post-swipe tap suppression
+    to prevent accidental sensitive reveal or burst clicks).
+  - Adds pure swipe helpers (`resolveMediaEffectSwipeAxis`,
+    `resolveMediaEffectSwipeDelta`, `clampMediaEffectSwipeOffset`) and unit
+    tests in `media-effect.test.ts`.
+  - Validation (`2026.11.1-neko.blue.8.2` patch SHA-256
+    `8d0e5df57caf8f66caf95c52d3693cfd8b2e28dca11c1e7a5b29d09dd5431dac`): PASS on
+    the VPS (`Node.js 26.13.1`, `pnpm 12.20.0`) for `sha256sum -c`,
+    `git apply --check`, `frontend typecheck` (0 errors), changed-file ESLint
+    (0 errors), frontend Vitest (27 files / 291 tests, including
+    `media-effect.test.ts` 7/7), full `pnpm build`, `built/meta.json`
+    (`2026.11.1-neko.blue.8`), and `misskey.service` restart.
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.11.1.
