@@ -10,6 +10,35 @@ window.NEKO_RELEASES_META = {
 
 window.NEKO_RELEASES = [
 	{
+		version: '2026.11.1-neko.blue.8.3',
+		date: '2026-12-07',
+		commit: '66361e278623346304a32d1f05fde5db059ba457',
+		categories: ['improve'],
+		title: 'PC 拡大時の文字エフェクトぼやけ修正＆ドライブの ✨ バッジ位置を調整',
+		summary: 'PC ブラウザでフラッシュ文字などの枠内エフェクト付き画像を拡大表示した際に文字がぼやける不具合を修正し、あわせてドライブ一覧で ✨ バッジが左上のリボンと重ならないよう右上へ移動しました（アプリ内のバージョン表記は 2026.11.1-neko.blue.8 のまま変更ありません）。',
+		highlights: [
+			{
+				label: 'PC 拡大表示時の文字・枠内エフェクトのぼやけを修正',
+				text: '拡大ビューワー開幕時のアニメーション中の縮小サイズで描画解像度が固定されていた問題を解消し、タイムラインや /fx/… と同じくくっきり表示されるようにしました。',
+			},
+			{
+				label: 'ドライブの ✨ エフェクトバッジを右上へ移動',
+				text: '左上の「センシティブ」「アイコン」「バナー」ラベルと重なって見えなくなっていた ✨ バッジを右上へ移動し、右下の動画アイコンとも重ならず一目で分かるようにしました。',
+			},
+		],
+		links: [
+			{
+				label: 'メディアエフェクト プレビューを試す',
+				url: 'https://neko.blue/media-effects-preview',
+			},
+		],
+		techNotes: [
+			'MediaEffectCanvasRenderer.resize() が親の transform: scale の影響を受ける getBoundingClientRect() ではなく CSS レイアウト実寸（clientWidth / clientHeight）を優先するよう修正し、MkLightbox.item.vue の transitionend 時にも再同期を追加',
+			'MkDriveFileThumbnail.vue の .effectBadge を top: 4px; right: 4px; へ変更',
+			'ルート package.json の version は 2026.11.1-neko.blue.8 のまま据え置き',
+		],
+	},
+	{
 		version: '2026.11.1-neko.blue.8.2',
 		date: '2026-12-06',
 		commit: 'fba2c8db75febf69cc6a808c63aa83bad38344f9',
