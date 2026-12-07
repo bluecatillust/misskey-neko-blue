@@ -257,4 +257,42 @@ describe('MediaEffectCanvasRenderer lifecycle', () => {
 			}
 		}
 	});
+
+	test('prefers un-transformed layout clientWidth/clientHeight over shrunken transformed bounding rect', () => {
+		const ctx = createMockContext();
+		const canvas = {
+			width: 0,
+			height: 0,
+			clientWidth: 900,
+			clientHeight: 720,
+			getContext: () => ctx,
+			// Simulates ancestor CSS transform: scale(0.3) during MkLightbox opening animation
+			getBoundingClientRect: () => ({ width: 270, height: 216 }),
+		} as unknown as HTMLCanvasElement;
+
+		const renderer = new MediaEffectCanvasRenderer(canvas, {
+			mode: 'lightbox',
+			effect: { kind: 'flash-text', intensity: 'normal', text: 'テスト', textStyle: 'pop', textSpeed: 'normal', textSize: 'normal' },
+		});
+		expect(canvas.width).toBeGreaterThanOrEqual(900);
+		expect(canvas.height).toBeGreaterThanOrEqual(720);
+		renderer.dispose();
+
+		// Falls back cleanly to getBoundingClientRect() when clientWidth/clientHeight are 0
+		const fallbackCanvas = {
+			width: 0,
+			height: 0,
+			clientWidth: 0,
+			clientHeight: 0,
+			getContext: () => ctx,
+			getBoundingClientRect: () => ({ width: 640, height: 480 }),
+		} as unknown as HTMLCanvasElement;
+		const fallbackRenderer = new MediaEffectCanvasRenderer(fallbackCanvas, {
+			mode: 'lightbox',
+			effect: { kind: 'flash-text', intensity: 'normal' },
+		});
+		expect(fallbackCanvas.width).toBeGreaterThanOrEqual(640);
+		expect(fallbackCanvas.height).toBeGreaterThanOrEqual(480);
+		fallbackRenderer.dispose();
+	});
 });

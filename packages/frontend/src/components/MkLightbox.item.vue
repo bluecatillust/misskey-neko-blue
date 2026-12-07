@@ -25,8 +25,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div
 			:class="[$style.transformer, { [$style.transition]: enableTransition }]"
 			:style="{ transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})` }"
-			@transitionend.self="enableTransition = false"
-			@transitioncancel.self="enableTransition = false"
+			@transitionend.self="onTransformerTransitionEnd"
+			@transitioncancel.self="onTransformerTransitionEnd"
 		>
 			<div ref="contentWrapperEl" :class="[$style.contentWrapper, { [$style.hideForFallback]: hideForFallback }]">
 				<div
@@ -428,6 +428,11 @@ function toggleMediaEffect() {
 
 function onImageLoaded() {
 	originalContentLoaded.value = true;
+	updateFrameOverlayRect();
+}
+
+function onTransformerTransitionEnd() {
+	enableTransition.value = false;
 	updateFrameOverlayRect();
 }
 

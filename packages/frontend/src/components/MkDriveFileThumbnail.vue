@@ -140,7 +140,7 @@ const mediaEffectTooltip = computed(() => formatMediaEffectTooltip(mediaEffect.v
 .effectBadge {
 	position: absolute;
 	top: 4px;
-	left: 4px;
+	right: 4px;
 	background-color: rgba(0, 0, 0, 0.65);
 	color: hsl(from var(--MI_THEME-accent) h s calc(l + 10));
 	border-radius: 5px;

@@ -694,9 +694,20 @@ export class MediaEffectCanvasRenderer {
 
 	public resize(): void {
 		if (this.disposed) return;
-		const rect = this.canvas.getBoundingClientRect();
-		const w = Math.max(1, Math.round(rect.width));
-		const h = Math.max(1, Math.round(rect.height));
+		// Prefer CSS layout dimensions (clientWidth/clientHeight) over getBoundingClientRect()
+		// so ancestor CSS transform: scale(< 1) opening animations (e.g. MkLightbox) do not
+		// lock the canvas backing store to a shrunken blurry resolution.
+		const layoutW = this.canvas.clientWidth;
+		const layoutH = this.canvas.clientHeight;
+		let rawW = layoutW;
+		let rawH = layoutH;
+		if (!(rawW > 0 && rawH > 0)) {
+			const rect = this.canvas.getBoundingClientRect();
+			rawW = rect.width;
+			rawH = rect.height;
+		}
+		const w = Math.max(1, Math.round(rawW));
+		const h = Math.max(1, Math.round(rawH));
 		const maxDpr = this.mode === 'lightbox' ? 2 : 1.5;
 		const dpr = Math.min((typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1, maxDpr);
 		if (w === this.w && h === this.h && dpr === this.dpr) return;

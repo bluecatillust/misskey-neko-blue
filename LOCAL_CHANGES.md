@@ -1005,6 +1005,33 @@ forward/reverse `git apply --check`, TypeScript/Vue static checks, and
     `media-effect.test.ts` 7/7), full `pnpm build`, `built/meta.json`
     (`2026.11.1-neko.blue.8`), and `misskey.service` restart.
 
+- Fix blurry frame-scoped effects (such as flash-text) in desktop lightbox and move Drive effect badge to top-right (`2026.11.1-neko.blue.8.3`, app version remains `2026.11.1-neko.blue.8`):
+  - Files: `packages/frontend/src/utility/media-effect-renderer.ts`,
+    `packages/frontend/src/components/MkLightbox.item.vue`,
+    `packages/frontend/src/components/MkDriveFileThumbnail.vue`,
+    `packages/frontend/test/unit/media-effect.test.ts`.
+  - Updates `MediaEffectCanvasRenderer.resize()` to prefer un-transformed CSS
+    layout dimensions (`canvas.clientWidth` / `canvas.clientHeight`, falling
+    back to `getBoundingClientRect()` only when `0`) so `MkLightbox`'s opening
+    `transform: scale(< 1)` transition does not lock frame-scoped canvases to a
+    shrunken blurry backing store on desktop browsers, and re-syncs
+    `updateFrameOverlayRect()` on transformer `transitionend` /
+    `transitioncancel`.
+  - Moves `MkDriveFileThumbnail`'s `.effectBadge` from top-left (`left: 4px`)
+    to top-right (`right: 4px`) so it no longer collides with Drive's top-left
+    sensitive / avatar / banner ribbons or the bottom-right video icon.
+  - Adds a regression test in `media-effect.test.ts` covering transformed
+    bounding rect vs `clientWidth` / `clientHeight` sizing and `0`-size
+    fallback.
+  - Validation (`2026.11.1-neko.blue.8.3` patch SHA-256
+    `3976ed520cd0f56faa055d3a1af8ca7f0f40efb9e51eaac28c130f6cd50fa40e`): PASS on
+    the VPS (`Node.js 26.13.1`, `pnpm 12.20.0`) for `sha256sum -c`,
+    `git apply --check`, `frontend typecheck` (0 errors), changed-file ESLint
+    (0 errors), frontend Vitest (27 files / 292 tests, including
+    `media-effect.test.ts` 8/8 and `lightbox.test.ts` 27/27), full
+    `pnpm build`, `built/meta.json` (`2026.11.1-neko.blue.8`), and
+    `misskey.service` restart.
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.11.1.
