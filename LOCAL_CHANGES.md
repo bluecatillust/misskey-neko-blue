@@ -1076,6 +1076,40 @@ forward/reverse `git apply --check`, TypeScript/Vue static checks, and
     `built/meta.json` (`2026.11.1-neko.blue.9`), `misskey.service` restart, and
     live `/api/meta` returning `2026.11.1-neko.blue.9`.
 
+- Fix timeline media effects stalling after `<KeepAlive>` page switches (such as returning from `/fx/:noteId`) and unify remaining `"アニメエフェクト"` page titles (`2026.11.1-neko.blue.9.1`, app version remains `2026.11.1-neko.blue.9`):
+  - Files: `locales/ja-JP.yml`, `packages/i18n/src/autogen/locale.ts`,
+    `packages/backend/src/server/web/views/media-effect-note.tsx`,
+    `packages/backend/test/unit/core/DriveFileMediaEffect.ts`,
+    `packages/frontend/src/components/MkMediaEffectOverlay.vue`,
+    `packages/frontend/src/pages/media-effect-note.vue`,
+    `packages/frontend/src/utility/media-effect-renderer.ts`,
+    `packages/frontend/test/unit/media-effect.test.ts`.
+  - Adds `onDeactivated` / `onActivated` lifecycle handling to
+    `MkMediaEffectOverlay.vue` and `media-effect-note.vue` so overlays kept
+    alive inside `RouterView`'s `<KeepAlive>` pause immediately when leaving a
+    page (preventing cached `/fx/:noteId` `lightbox` overlays from permanently
+    holding `hasForeground = true` and stalling all timeline effects, and
+    releasing seasonal-effect pause locks and keyboard listeners cleanly), and
+    resync observers/dimensions on reactivation.
+  - Guards `MediaEffectCanvasRenderer.isRunning()` with
+    `this.canvas.isConnected !== false`, lowers timeline
+    `IntersectionObserver` threshold from `0.05` to `0` with resize-on-entry
+    and `resync()`, and auto-recovers in `updateAndDraw()` when a canvas
+    mounts at `0×0` (clamped `1×1`) under `content-visibility: auto`.
+  - Unifies remaining Japanese page titles from `メディアエフェクト` to
+    `アニメエフェクト` (`previewPageTitle`, `viewerPageTitle`, and SSR
+    `/fx/:note` `<title>`) while keeping `/media-effects-preview` and `/fx/...`
+    URLs unchanged.
+  - Validation (`2026.11.1-neko.blue.9.1` patch SHA-256
+    `39fc0bc24813e4dc987b1536c4aa6eee07894cbbb32c820e9b0e6c0d442c057d`): PASS on
+    the VPS (`pnpm 12.20.0`, `Node.js v26.15.0` at runtime) for `i18n
+    verify/build`, `backend/frontend typecheck` (0 errors), changed-file ESLint
+    (0 errors), backend `DriveFileMediaEffect.ts` (12/12), frontend Vitest (27
+    files / 294 tests, including `media-effect.test.ts` 10/10), full
+    `pnpm build`, `built/meta.json` (`2026.11.1-neko.blue.9`),
+    `misskey.service` restart, and live `GET /fx/test` returning
+    `<title>アニメエフェクト | neko.blue</title>`.
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.11.1.

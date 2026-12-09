@@ -275,7 +275,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type * as Misskey from 'misskey-js';
 import { userPage } from '@@/js/user.js';
 import { notePage } from '@@/js/note.js';
@@ -323,12 +323,14 @@ const manualEffectOverride = ref(false);
 const burstTrigger = ref(0);
 const swipeOffsetX = ref(0);
 const isSwipeDragging = ref(false);
+const isPageActive = ref(true);
 
 const frameOverlayEl = useTemplateRef<InstanceType<typeof MkMediaEffectOverlay>>('frameOverlayEl');
 const fullscreenOverlayEl = useTemplateRef<InstanceType<typeof MkMediaEffectOverlay>>('fullscreenOverlayEl');
 
 let fetchSeq = 0;
 let releaseSeasonalPause: (() => void) | null = null;
+let keydownBound = false;
 let touchTracking = false;
 let touchStartX = 0;
 let touchStartY = 0;
@@ -371,7 +373,7 @@ const currentEffectScope = computed<'frame' | 'fullscreen'>(() => {
 });
 
 const shouldRunEffect = computed(() => {
-	if (!isCwOpen.value || isCurrentFileHidden.value || currentEffect.value == null) return false;
+	if (!isPageActive.value || !isCwOpen.value || isCurrentFileHidden.value || currentEffect.value == null) return false;
 	if (prefer.s.disableShowingAnimatedImages && !manualEffectOverride.value) return false;
 	return true;
 });
@@ -658,12 +660,36 @@ watch(() => props.noteId, () => {
 	void fetchNote();
 }, { immediate: true });
 
-onMounted(() => {
+function bindKeydown() {
+	if (keydownBound) return;
 	window.addEventListener('keydown', onKeydown);
+	keydownBound = true;
+}
+
+function unbindKeydown() {
+	if (!keydownBound) return;
+	window.removeEventListener('keydown', onKeydown);
+	keydownBound = false;
+}
+
+onMounted(() => {
+	bindKeydown();
+});
+
+onActivated(() => {
+	isPageActive.value = true;
+	bindKeydown();
+	onMediaResized();
+});
+
+onDeactivated(() => {
+	isPageActive.value = false;
+	unbindKeydown();
 });
 
 onBeforeUnmount(() => {
-	window.removeEventListener('keydown', onKeydown);
+	isPageActive.value = false;
+	unbindKeydown();
 	releaseSeasonalPause?.();
 	releaseSeasonalPause = null;
 });

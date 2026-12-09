@@ -735,7 +735,7 @@ export class MediaEffectCanvasRenderer {
 	}
 
 	public isRunning(): boolean {
-		return !this.disposed && this.active && this.inView && this.effect != null;
+		return !this.disposed && this.active && this.inView && this.effect != null && this.canvas.isConnected !== false;
 	}
 
 	public setInView(inView: boolean): void {
@@ -1539,6 +1539,10 @@ export class MediaEffectCanvasRenderer {
 
 	public updateAndDraw(dt: number): void {
 		if (!this.isRunning() || this.effect == null) return;
+		if (this.w <= 1 || this.h <= 1) {
+			this.resize();
+			if (this.w <= 1 || this.h <= 1) return;
+		}
 		const ic = INTENSITY_TUNING[this.effect.intensity];
 		const { ctx, w, h } = this;
 		this.t += dt * ic.speedMul;
@@ -2712,6 +2716,7 @@ export type MediaEffectAttachment = {
 	setActive: (active: boolean) => void;
 	triggerBurst: () => void;
 	resize: () => void;
+	resync: () => void;
 	dispose: () => void;
 };
 
@@ -2743,10 +2748,13 @@ export function attachMediaEffectCanvas(
 		intersectionObserver = new IntersectionObserver((entries) => {
 			for (const entry of entries) {
 				if (entry.target === canvas) {
+					if (entry.isIntersecting) {
+						renderer.resize();
+					}
 					renderer.setInView(entry.isIntersecting);
 				}
 			}
-		}, { threshold: 0.05 });
+		}, { threshold: 0 });
 		intersectionObserver.observe(canvas);
 	}
 
@@ -2755,6 +2763,32 @@ export function attachMediaEffectCanvas(
 		setActive: (active) => renderer.setActive(active),
 		triggerBurst: () => renderer.triggerBurst(),
 		resize: () => renderer.resize(),
+		resync: () => {
+			if (canvas.isConnected === false) return;
+			if (resizeObserver != null) {
+				resizeObserver.unobserve(canvas);
+				resizeObserver.observe(canvas);
+			}
+			if (intersectionObserver != null) {
+				const rect = canvas.getBoundingClientRect();
+				const vh = typeof window !== 'undefined' ? window.innerHeight : 0;
+				const vw = typeof window !== 'undefined' ? window.innerWidth : 0;
+				const visibleNow =
+					rect.width > 0 &&
+					rect.height > 0 &&
+					rect.bottom > 0 &&
+					rect.top < vh &&
+					rect.right > 0 &&
+					rect.left < vw;
+				if (visibleNow) {
+					renderer.setInView(true);
+				}
+				intersectionObserver.unobserve(canvas);
+				intersectionObserver.observe(canvas);
+			}
+			renderer.resize();
+			sharedTicker.syncLoop();
+		},
 		dispose: () => {
 			resizeObserver?.disconnect();
 			intersectionObserver?.disconnect();

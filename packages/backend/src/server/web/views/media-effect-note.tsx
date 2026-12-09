@@ -16,7 +16,7 @@ export function MediaEffectNotePage(props: CommonProps<{
 	return (
 		<Layout
 			{...props}
-			title={`メディアエフェクト | ${props.instanceName}`}
+			title={`アニメエフェクト | ${props.instanceName}`}
 			descSlot={<></>}
 			ogSlot={<></>}
 			metaSlot={(

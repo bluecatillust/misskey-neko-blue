@@ -579,6 +579,8 @@ describe('media-effect federation viewer link', () => {
 		};
 
 		const normalHtml = String(await MediaEffectNotePage({ ...baseProps, preventAiLearning: false }));
+		expect(normalHtml).toContain('アニメエフェクト | neko.blue');
+		expect(normalHtml).not.toContain('メディアエフェクト');
 		expect(normalHtml).toContain('<meta name="robots" content="noindex, nofollow"');
 		expect(normalHtml).not.toContain('og:image');
 		expect(normalHtml).not.toContain('twitter:card');

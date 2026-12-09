@@ -13851,7 +13851,7 @@ export interface Locale extends ILocale {
          */
         "openPreviewPage": string;
         /**
-         * メディアエフェクト プレビュー
+         * アニメエフェクト プレビュー
          */
         "previewPageTitle": string;
         /**
@@ -13887,7 +13887,7 @@ export interface Locale extends ILocale {
          */
         "flashTextSize": string;
         /**
-         * メディアエフェクト
+         * アニメエフェクト
          */
         "viewerPageTitle": string;
         /**

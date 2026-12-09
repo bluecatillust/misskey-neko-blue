@@ -32,7 +32,7 @@ import {
 	registerSeasonalScreenEffectController,
 	resetSeasonalEffectControllerForTest,
 } from '@/utility/seasonal-effect-controller.js';
-import { MediaEffectCanvasRenderer } from '@/utility/media-effect-renderer.js';
+import { MediaEffectCanvasRenderer, attachMediaEffectCanvas } from '@/utility/media-effect-renderer.js';
 
 function createMockContext(): CanvasRenderingContext2D {
 	const gradient = { addColorStop: vi.fn() };
@@ -338,5 +338,150 @@ describe('MediaEffectCanvasRenderer lifecycle', () => {
 		expect(fallbackCanvas.width).toBeGreaterThanOrEqual(640);
 		expect(fallbackCanvas.height).toBeGreaterThanOrEqual(480);
 		fallbackRenderer.dispose();
+	});
+
+	test('treats disconnected KeepAlive canvases as not running and auto-recovers from 0x0 initial layout', () => {
+		const ctx = createMockContext();
+		let connected = true;
+		let layoutW = 0;
+		let layoutH = 0;
+		const canvas = {
+			width: 0,
+			height: 0,
+			get isConnected() {
+				return connected;
+			},
+			get clientWidth() {
+				return layoutW;
+			},
+			get clientHeight() {
+				return layoutH;
+			},
+			getContext: () => ctx,
+			getBoundingClientRect: () => ({
+				width: layoutW,
+				height: layoutH,
+				top: 10,
+				left: 10,
+				bottom: 10 + layoutH,
+				right: 10 + layoutW,
+			}),
+		} as unknown as HTMLCanvasElement;
+
+		const renderer = new MediaEffectCanvasRenderer(canvas, {
+			mode: 'lightbox',
+			effect: { kind: 'pink-spotlight', intensity: 'normal', spotlightColor: 'cyan' },
+		});
+		renderer.setActive(true);
+		expect(renderer.isRunning()).toBe(true);
+		expect(canvas.width).toBeLessThanOrEqual(1);
+		expect(canvas.height).toBeLessThanOrEqual(1);
+
+		// While detached in KeepAlive, isRunning() must drop to false so it cannot block timeline effects
+		connected = false;
+		expect(renderer.isRunning()).toBe(false);
+		connected = true;
+		expect(renderer.isRunning()).toBe(true);
+
+		// While 0x0 (e.g. content-visibility: auto), updateAndDraw skips 1x1 drawing without throwing
+		renderer.updateAndDraw(0.033);
+		expect(ctx.clearRect).not.toHaveBeenCalled();
+
+		// Once layout dimensions arrive, updateAndDraw auto-resizes and paints cleanly
+		layoutW = 420;
+		layoutH = 260;
+		renderer.updateAndDraw(0.033);
+		expect(canvas.width).toBeGreaterThanOrEqual(420);
+		expect(canvas.height).toBeGreaterThanOrEqual(260);
+		expect(ctx.clearRect).toHaveBeenCalled();
+		renderer.dispose();
+	});
+
+	test('attachMediaEffectCanvas observes timeline with threshold 0 and resyncs cleanly', () => {
+		const ctx = createMockContext();
+		const captured: {
+			ioOptions?: IntersectionObserverInit;
+			ioCallback: IntersectionObserverCallback | null;
+		} = {
+			ioCallback: null,
+		};
+		const ioObserve = vi.fn();
+		const ioUnobserve = vi.fn();
+		const ioDisconnect = vi.fn();
+		const roObserve = vi.fn();
+		const roUnobserve = vi.fn();
+		const roDisconnect = vi.fn();
+
+		class MockIntersectionObserver {
+			constructor(cb: IntersectionObserverCallback, opts?: IntersectionObserverInit) {
+				captured.ioCallback = cb;
+				captured.ioOptions = opts;
+			}
+			observe = ioObserve;
+			unobserve = ioUnobserve;
+			disconnect = ioDisconnect;
+		}
+		class MockResizeObserver {
+			observe = roObserve;
+			unobserve = roUnobserve;
+			disconnect = roDisconnect;
+		}
+
+		vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+		vi.stubGlobal('ResizeObserver', MockResizeObserver);
+		try {
+			let layoutW = 0;
+			let layoutH = 0;
+			const canvas = {
+				width: 0,
+				height: 0,
+				isConnected: true,
+				get clientWidth() {
+					return layoutW;
+				},
+				get clientHeight() {
+					return layoutH;
+				},
+				getContext: () => ctx,
+				getBoundingClientRect: () => ({
+					width: layoutW,
+					height: layoutH,
+					top: 20,
+					left: 20,
+					bottom: 20 + layoutH,
+					right: 20 + layoutW,
+				}),
+			} as unknown as HTMLCanvasElement;
+
+			const attachment = attachMediaEffectCanvas(canvas, {
+				mode: 'timeline',
+				effect: { kind: 'sparkle', intensity: 'normal' },
+				active: true,
+			});
+
+			expect(captured.ioOptions?.threshold).toBe(0);
+			expect(ioObserve).toHaveBeenCalledTimes(1);
+			expect(roObserve).toHaveBeenCalledTimes(1);
+
+			// Simulate entering viewport after content-visibility: auto unlocks layout
+			layoutW = 360;
+			layoutH = 240;
+			captured.ioCallback?.([{ target: canvas, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+			expect(canvas.width).toBeGreaterThanOrEqual(360);
+			expect(canvas.height).toBeGreaterThanOrEqual(240);
+
+			// Simulate KeepAlive reactivation resync
+			attachment.resync();
+			expect(ioUnobserve).toHaveBeenCalledTimes(1);
+			expect(ioObserve).toHaveBeenCalledTimes(2);
+			expect(roUnobserve).toHaveBeenCalledTimes(1);
+			expect(roObserve).toHaveBeenCalledTimes(2);
+
+			attachment.dispose();
+			expect(ioDisconnect).toHaveBeenCalledTimes(1);
+			expect(roDisconnect).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 });
