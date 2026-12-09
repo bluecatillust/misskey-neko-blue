@@ -10,6 +10,35 @@ window.NEKO_RELEASES_META = {
 
 window.NEKO_RELEASES = [
 	{
+		version: '2026.11.1-neko.blue.9.1',
+		date: '2026-12-09',
+		commit: '899888e0b16fb3897685f361db7aa9977e71637d',
+		categories: ['improve'],
+		title: 'タイムライン上のアニメエフェクトが止まる不具合を修正＆ページ表記を統一',
+		summary: '専用ビュー画面（/fx/…）からタイムラインへ戻ったときなどにタイムライン上のアニメエフェクトが表示されなくなる不具合を修正し、あわせてプレビュー・専用ビュー画面の表記を「アニメエフェクト」へ統一しました（アプリ内のバージョン表記は 2026.11.1-neko.blue.9 のまま変更ありません）。',
+		highlights: [
+			{
+				label: '画面遷移後にタイムラインのエフェクトが止まる不具合を修正',
+				text: '/fx/… や他ページからリロードせずにタイムラインへ戻った際、裏に保持されたページの描画状態が残ってタイムライン側のエフェクトが止まる問題を解消しました。スクロール復帰時や描画スキップ解除時のサイズ再同期もあわせて強化しています。',
+			},
+			{
+				label: 'プレビュー・専用ビュー画面の名称を「アニメエフェクト」に統一',
+				text: '/media-effects-preview の見出しを「アニメエフェクト プレビュー」、/fx/… のページタイトルを「アニメエフェクト」に統一しました（URL は変更ありません）。',
+			},
+		],
+		links: [
+			{
+				label: 'アニメエフェクト プレビューを試す',
+				url: 'https://neko.blue/media-effects-preview',
+			},
+		],
+		techNotes: [
+			'MkMediaEffectOverlay.vue と media-effect-note.vue に onDeactivated / onActivated を追加し、RouterView の KeepAlive 待機中は前面エフェクト・季節エフェクト停止ロック・キーリスナーを停止し、復帰時に Observer とリサイズを再同期',
+			'MediaEffectCanvasRenderer.isRunning() に canvas.isConnected チェックを追加し、タイムラインの IntersectionObserver threshold を 0 へ変更・updateAndDraw() で 1×1px 固着時の自動 resize 復帰を追加',
+			'ルート package.json の version は 2026.11.1-neko.blue.9 のまま据え置き',
+		],
+	},
+	{
 		version: '2026.11.1-neko.blue.9',
 		date: '2026-12-09',
 		commit: '2f79f1a95a9a53ca91705aa6263b98332fb73bd2',
