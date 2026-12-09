@@ -6,6 +6,7 @@
 import {
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_KINDS,
+	MEDIA_EFFECT_SPOTLIGHT_COLORS,
 	MEDIA_EFFECT_TEXT_MAX_LENGTH,
 	MEDIA_EFFECT_TEXT_SIZES,
 	MEDIA_EFFECT_TEXT_SPEEDS,
@@ -92,6 +93,11 @@ export const packedDriveFileSchema = {
 							type: 'string',
 							optional: false, nullable: false,
 							enum: MEDIA_EFFECT_INTENSITIES,
+						},
+						spotlightColor: {
+							type: 'string',
+							optional: true, nullable: false,
+							enum: MEDIA_EFFECT_SPOTLIGHT_COLORS,
 						},
 						text: {
 							type: 'string',

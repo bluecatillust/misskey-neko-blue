@@ -4888,6 +4888,8 @@ export type components = {
                     kind: 'sparkle' | 'magic-aura' | 'hologram' | 'pink-spotlight' | 'fireworks' | 'confetti' | 'heart-shower' | 'sakura-storm' | 'crystal-snow' | 'rain-ripples' | 'ember-flame' | 'shooting-stars' | 'speed-lines' | 'cyber-neon' | 'lightning' | 'white-splash' | 'flash-text' | 'neko-blue';
                     /** @enum {string} */
                     intensity: 'subtle' | 'normal' | 'vivid';
+                    /** @enum {string} */
+                    spotlightColor?: 'pink' | 'red' | 'orange' | 'yellow' | 'lime' | 'green' | 'cyan' | 'blue' | 'purple' | 'white' | 'live' | 'random';
                     text?: string;
                     /** @enum {string} */
                     textStyle?: 'pop' | 'comic' | 'neon' | 'horror';
@@ -20392,6 +20394,8 @@ export interface operations {
                         kind: 'sparkle' | 'magic-aura' | 'hologram' | 'pink-spotlight' | 'fireworks' | 'confetti' | 'heart-shower' | 'sakura-storm' | 'crystal-snow' | 'rain-ripples' | 'ember-flame' | 'shooting-stars' | 'speed-lines' | 'cyber-neon' | 'lightning' | 'white-splash' | 'flash-text' | 'neko-blue';
                         /** @enum {string} */
                         intensity: 'subtle' | 'normal' | 'vivid';
+                        /** @enum {string} */
+                        spotlightColor?: 'pink' | 'red' | 'orange' | 'yellow' | 'lime' | 'green' | 'cyan' | 'blue' | 'purple' | 'white' | 'live' | 'random';
                         text?: string;
                         /** @enum {string} */
                         textStyle?: 'pop' | 'comic' | 'neon' | 'horror';

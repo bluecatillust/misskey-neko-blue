@@ -9,6 +9,7 @@ import {
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_KINDS,
 	MEDIA_EFFECT_LIST,
+	MEDIA_EFFECT_SPOTLIGHT_COLORS,
 	MEDIA_EFFECT_TEXT_SIZES,
 	MEDIA_EFFECT_TEXT_SPEEDS,
 	MEDIA_EFFECT_TEXT_STYLES,
@@ -108,7 +109,40 @@ describe('media-effect catalog and helpers', () => {
 		expect(valid).toEqual({ kind: 'sakura-storm', intensity: 'vivid' });
 		expect(formatMediaEffectSummary(valid)).toContain('華やかな桜吹雪');
 		expect(formatMediaEffectSummary(valid)).toContain('派手');
-		expect(formatMediaEffectTooltip(valid)).toContain('エフェクト:');
+		expect(formatMediaEffectTooltip(valid)).toContain('アニメエフェクト:');
+
+		const spotlightDefault = getDriveFileMediaEffect({
+			type: 'image/webp',
+			properties: { mediaEffect: { kind: 'pink-spotlight', intensity: 'normal' } },
+		});
+		expect(spotlightDefault).toEqual({
+			kind: 'pink-spotlight',
+			intensity: 'normal',
+			spotlightColor: 'pink',
+		});
+		expect(formatMediaEffectSummary(spotlightDefault)).toBe('スポットライト（標準・ピンク）');
+
+		const spotlightLive = getDriveFileMediaEffect({
+			type: 'image/webp',
+			properties: { mediaEffect: { kind: 'pink-spotlight', intensity: 'vivid', spotlightColor: 'live' } },
+		});
+		expect(spotlightLive).toEqual({
+			kind: 'pink-spotlight',
+			intensity: 'vivid',
+			spotlightColor: 'live',
+		});
+		expect(formatMediaEffectSummary(spotlightLive)).toBe('スポットライト（派手・ライブ）');
+
+		const spotlightFallback = normalizeMediaEffect({
+			kind: 'pink-spotlight',
+			intensity: 'subtle',
+			spotlightColor: 'invalid-color',
+		});
+		expect(spotlightFallback).toEqual({
+			kind: 'pink-spotlight',
+			intensity: 'subtle',
+			spotlightColor: 'pink',
+		});
 
 		const flash = getDriveFileMediaEffect({
 			type: 'image/png',
@@ -242,6 +276,16 @@ describe('MediaEffectCanvasRenderer lifecycle', () => {
 					renderer.triggerBurst();
 					renderer.updateAndDraw(0.033);
 					renderer.updateAndDraw(0.033);
+					if (kind === 'pink-spotlight') {
+						for (const spotlightColor of MEDIA_EFFECT_SPOTLIGHT_COLORS) {
+							renderer.setEffect({ kind, intensity, spotlightColor });
+							renderer.updateAndDraw(0.05);
+							if (spotlightColor === 'random') {
+								renderer.updateAndDraw(2.3);
+								renderer.updateAndDraw(0.15);
+							}
+						}
+					}
 					if (kind === 'flash-text') {
 						for (const textStyle of MEDIA_EFFECT_TEXT_STYLES) {
 							for (const textSpeed of MEDIA_EFFECT_TEXT_SPEEDS) {

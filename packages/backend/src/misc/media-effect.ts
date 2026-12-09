@@ -61,11 +61,29 @@ export const MEDIA_EFFECT_TEXT_SIZES = [
 
 export type MediaEffectTextSize = typeof MEDIA_EFFECT_TEXT_SIZES[number];
 
+export const MEDIA_EFFECT_SPOTLIGHT_COLORS = [
+	'pink',
+	'red',
+	'orange',
+	'yellow',
+	'lime',
+	'green',
+	'cyan',
+	'blue',
+	'purple',
+	'white',
+	'live',
+	'random',
+] as const;
+
+export type MediaEffectSpotlightColor = typeof MEDIA_EFFECT_SPOTLIGHT_COLORS[number];
+
 export const MEDIA_EFFECT_TEXT_MAX_LENGTH = 32;
 
 export type DriveFileMediaEffect = {
 	kind: MediaEffectKind;
 	intensity: MediaEffectIntensity;
+	spotlightColor?: MediaEffectSpotlightColor;
 	text?: string;
 	textStyle?: MediaEffectTextStyle;
 	textSpeed?: MediaEffectTextSpeed;
@@ -77,6 +95,7 @@ const VALID_INTENSITIES = new Set<string>(MEDIA_EFFECT_INTENSITIES);
 const VALID_TEXT_STYLES = new Set<string>(MEDIA_EFFECT_TEXT_STYLES);
 const VALID_TEXT_SPEEDS = new Set<string>(MEDIA_EFFECT_TEXT_SPEEDS);
 const VALID_TEXT_SIZES = new Set<string>(MEDIA_EFFECT_TEXT_SIZES);
+const VALID_SPOTLIGHT_COLORS = new Set<string>(MEDIA_EFFECT_SPOTLIGHT_COLORS);
 
 export function isMediaEffectSupportedMime(type: string | null | undefined): boolean {
 	if (typeof type !== 'string') return false;
@@ -98,6 +117,7 @@ export function normalizeDriveFileMediaEffect(value: unknown): DriveFileMediaEff
 	const raw = value as {
 		kind?: unknown;
 		intensity?: unknown;
+		spotlightColor?: unknown;
 		text?: unknown;
 		textStyle?: unknown;
 		textSpeed?: unknown;
@@ -108,6 +128,18 @@ export function normalizeDriveFileMediaEffect(value: unknown): DriveFileMediaEff
 	const intensity: MediaEffectIntensity = typeof raw.intensity === 'string' && VALID_INTENSITIES.has(raw.intensity)
 		? raw.intensity as MediaEffectIntensity
 		: 'normal';
+
+	if (kind === 'pink-spotlight') {
+		const spotlightColor: MediaEffectSpotlightColor =
+			typeof raw.spotlightColor === 'string' && VALID_SPOTLIGHT_COLORS.has(raw.spotlightColor)
+				? raw.spotlightColor as MediaEffectSpotlightColor
+				: 'pink';
+		return {
+			kind,
+			intensity,
+			spotlightColor,
+		};
+	}
 
 	if (kind !== 'flash-text') {
 		return {

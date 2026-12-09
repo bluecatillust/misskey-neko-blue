@@ -61,6 +61,41 @@ export const MEDIA_EFFECT_TEXT_SIZES = [
 
 export type MediaEffectTextSize = typeof MEDIA_EFFECT_TEXT_SIZES[number];
 
+export const MEDIA_EFFECT_SPOTLIGHT_COLORS = [
+	'pink',
+	'red',
+	'orange',
+	'yellow',
+	'lime',
+	'green',
+	'cyan',
+	'blue',
+	'purple',
+	'white',
+	'live',
+	'random',
+] as const;
+
+export type MediaEffectSpotlightColor = typeof MEDIA_EFFECT_SPOTLIGHT_COLORS[number];
+
+export const MEDIA_EFFECT_SPOTLIGHT_SINGLE_COLORS: readonly MediaEffectSpotlightColor[] = [
+	'pink',
+	'red',
+	'orange',
+	'yellow',
+	'lime',
+	'green',
+	'cyan',
+	'blue',
+	'purple',
+	'white',
+];
+
+export const MEDIA_EFFECT_SPOTLIGHT_DYNAMIC_COLORS: readonly MediaEffectSpotlightColor[] = [
+	'live',
+	'random',
+];
+
 export const MEDIA_EFFECT_TEXT_MAX_LENGTH = 32;
 
 export const MEDIA_EFFECT_CATEGORIES = [
@@ -78,6 +113,7 @@ export type MediaEffectScope = 'frame' | 'fullscreen';
 export type MediaEffectConfig = {
 	kind: MediaEffectKind;
 	intensity: MediaEffectIntensity;
+	spotlightColor?: MediaEffectSpotlightColor;
 	text?: string;
 	textStyle?: MediaEffectTextStyle;
 	textSpeed?: MediaEffectTextSpeed;
@@ -133,6 +169,51 @@ export const MEDIA_EFFECT_TEXT_SIZE_LABELS: Readonly<Record<MediaEffectTextSize,
 	large: '大きめ',
 };
 
+export const MEDIA_EFFECT_SPOTLIGHT_COLOR_LABELS: Readonly<Record<MediaEffectSpotlightColor, string>> = {
+	pink: 'ピンク',
+	red: '赤',
+	orange: 'オレンジ',
+	yellow: '黄',
+	lime: '黄緑',
+	green: '緑',
+	cyan: '水色',
+	blue: '青',
+	purple: '紫',
+	white: '白',
+	live: 'ライブ（マルチ）',
+	random: 'ランダム切替',
+};
+
+export const MEDIA_EFFECT_SPOTLIGHT_COLOR_SUMMARY_LABELS: Readonly<Record<MediaEffectSpotlightColor, string>> = {
+	pink: 'ピンク',
+	red: '赤',
+	orange: 'オレンジ',
+	yellow: '黄',
+	lime: '黄緑',
+	green: '緑',
+	cyan: '水色',
+	blue: '青',
+	purple: '紫',
+	white: '白',
+	live: 'ライブ',
+	random: 'ランダム切替',
+};
+
+export const MEDIA_EFFECT_SPOTLIGHT_COLOR_SWATCHES: Readonly<Record<MediaEffectSpotlightColor, string>> = {
+	pink: '#ec4899',
+	red: '#ef4444',
+	orange: '#f97316',
+	yellow: '#eab308',
+	lime: '#84cc16',
+	green: '#10b981',
+	cyan: '#0ea5e9',
+	blue: '#3b82f6',
+	purple: '#a855f7',
+	white: '#f8fafc',
+	live: 'conic-gradient(#ec4899, #f97316, #eab308, #10b981, #0ea5e9, #a855f7, #ec4899)',
+	random: 'linear-gradient(135deg, #ef4444 0 33%, #facc15 33% 66%, #3b82f6 66% 100%)',
+};
+
 export const FLASH_TEXT_FALLBACKS: Readonly<Record<MediaEffectTextStyle, readonly string[]>> = {
 	pop: ['かわいい', '尊い', 'すき'],
 	comic: ['ドドド', 'バンッ', 'ゴゴゴ'],
@@ -155,7 +236,7 @@ export const MEDIA_EFFECT_LIST: readonly MediaEffectMeta[] = [
 	{ id: 'sparkle', category: 'light', icon: '✨', scope: 'fullscreen', label: 'スパークル星屑', description: '強い十字光芒と多色の星屑が舞う万能演出' },
 	{ id: 'magic-aura', category: 'light', icon: '🪄', scope: 'fullscreen', label: '魔法の粒子', description: '螺旋状に昇る発光粒子と淡い魔法オーラ' },
 	{ id: 'hologram', category: 'light', icon: '🌈', scope: 'frame', label: 'ホログラム光沢', description: 'トレカのように斜めに走る虹色プリズム反射' },
-	{ id: 'pink-spotlight', category: 'light', icon: '🩷', scope: 'fullscreen', label: 'ピンクスポットライト', description: '揺れるピンクの光束ビームと動く丸スポット光のステージ演出' },
+	{ id: 'pink-spotlight', category: 'light', icon: '🔦', scope: 'fullscreen', label: 'スポットライト', description: '揺れる光束ビームと動く丸スポット光のステージ演出（10色＋ライブ／ランダム切替対応）' },
 
 	{ id: 'fireworks', category: 'celebration', icon: '🎆', scope: 'fullscreen', label: '大輪花火', description: '打ち上げ＆多層に咲く鮮やかなメイン花火' },
 	{ id: 'confetti', category: 'celebration', icon: '🎉', scope: 'fullscreen', label: 'クラッカー紙吹雪', description: '左右から弾け飛ぶ3D回転リボン＆紙吹雪' },
@@ -185,6 +266,7 @@ const VALID_INTENSITIES = new Set<string>(MEDIA_EFFECT_INTENSITIES);
 const VALID_TEXT_STYLES = new Set<string>(MEDIA_EFFECT_TEXT_STYLES);
 const VALID_TEXT_SPEEDS = new Set<string>(MEDIA_EFFECT_TEXT_SPEEDS);
 const VALID_TEXT_SIZES = new Set<string>(MEDIA_EFFECT_TEXT_SIZES);
+const VALID_SPOTLIGHT_COLORS = new Set<string>(MEDIA_EFFECT_SPOTLIGHT_COLORS);
 
 export function sanitizeMediaEffectText(value: unknown): string | undefined {
 	if (typeof value !== 'string') return undefined;
@@ -240,6 +322,7 @@ export function normalizeMediaEffect(value: unknown): MediaEffectConfig | null {
 	const raw = value as {
 		kind?: unknown;
 		intensity?: unknown;
+		spotlightColor?: unknown;
 		text?: unknown;
 		textStyle?: unknown;
 		textSpeed?: unknown;
@@ -250,6 +333,18 @@ export function normalizeMediaEffect(value: unknown): MediaEffectConfig | null {
 	const intensity: MediaEffectIntensity = typeof raw.intensity === 'string' && VALID_INTENSITIES.has(raw.intensity)
 		? raw.intensity as MediaEffectIntensity
 		: 'normal';
+
+	if (kind === 'pink-spotlight') {
+		const spotlightColor: MediaEffectSpotlightColor =
+			typeof raw.spotlightColor === 'string' && VALID_SPOTLIGHT_COLORS.has(raw.spotlightColor)
+				? raw.spotlightColor as MediaEffectSpotlightColor
+				: 'pink';
+		return {
+			kind,
+			intensity,
+			spotlightColor,
+		};
+	}
 
 	if (kind !== 'flash-text') {
 		return {
@@ -297,6 +392,10 @@ export function formatMediaEffectSummary(effect: MediaEffectConfig | null | unde
 	if (effect == null) return 'なし';
 	const meta = MEDIA_EFFECT_MAP.get(effect.kind);
 	if (meta == null) return 'なし';
+	if (effect.kind === 'pink-spotlight') {
+		const colorLabel = MEDIA_EFFECT_SPOTLIGHT_COLOR_SUMMARY_LABELS[effect.spotlightColor ?? 'pink'];
+		return `${meta.label}（${MEDIA_EFFECT_INTENSITY_LABELS[effect.intensity]}・${colorLabel}）`;
+	}
 	if (effect.kind === 'flash-text') {
 		const styleLabel = MEDIA_EFFECT_TEXT_STYLE_LABELS[effect.textStyle ?? 'pop'];
 		return `${meta.label}（${MEDIA_EFFECT_INTENSITY_LABELS[effect.intensity]}・${styleLabel}）`;
@@ -306,7 +405,7 @@ export function formatMediaEffectSummary(effect: MediaEffectConfig | null | unde
 
 export function formatMediaEffectTooltip(effect: MediaEffectConfig | null | undefined): string {
 	if (effect == null) return '';
-	return `エフェクト: ${formatMediaEffectSummary(effect)}`;
+	return `アニメエフェクト: ${formatMediaEffectSummary(effect)}`;
 }
 
 export function selectInitialMediaEffectFileIndex(

@@ -3561,7 +3561,7 @@ _watermarkEditor:
   failedToLoadImage: "画像の読み込みに失敗しました"
 
 _imageEffector:
-  title: "エフェクト"
+  title: "エフェクト加工"
   addEffect: "エフェクトを追加"
   discardChangesConfirm: "変更を破棄して終了しますか？"
   failedToLoadImage: "画像の読み込みに失敗しました"
@@ -3690,11 +3690,12 @@ _inactiveLoginProtection:
   revokeBypass: "一時解除を取り消す"
   revokeBypassConfirm: "このユーザーの休眠ログイン保護の一時解除を取り消しますか？"
 _mediaEffect:
-  title: "エフェクト"
-  setEffect: "エフェクトを設定"
-  editTitle: "メディアエフェクトを設定"
+  title: "アニメエフェクト"
+  setEffect: "アニメエフェクトを設定"
+  editTitle: "アニメエフェクトを設定"
   none: "なし"
   intensity: "エフェクトの強さ"
+  spotlightColor: "スポットライトの色"
   allCategories: "すべて"
   applyThisOnly: "このファイルに保存"
   applyAllAttached: "添付すべてに一括適用"

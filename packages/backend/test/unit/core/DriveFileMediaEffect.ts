@@ -8,6 +8,7 @@ import {
 	MEDIA_EFFECT_FEDERATION_LABEL,
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_KINDS,
+	MEDIA_EFFECT_SPOTLIGHT_COLORS,
 	buildMediaEffectFederationNotice,
 	buildMediaEffectViewerUrl,
 	hasMediaEffectFile,
@@ -50,6 +51,12 @@ describe('media-effect backend helpers', () => {
 						textSpeed: 'normal',
 						textSize: 'normal',
 					});
+				} else if (kind === 'pink-spotlight') {
+					expect(normalizeDriveFileMediaEffect({ kind, intensity })).toEqual({
+						kind,
+						intensity,
+						spotlightColor: 'pink',
+					});
 				} else {
 					expect(normalizeDriveFileMediaEffect({ kind, intensity })).toEqual({ kind, intensity });
 				}
@@ -73,10 +80,33 @@ describe('media-effect backend helpers', () => {
 			textSpeed: 'slow',
 			textSize: 'large',
 		});
-		// Non-flash-text strips extra text properties
+		// Spotlight color options normalize cleanly and fall back to pink for unknown values
+		expect(MEDIA_EFFECT_SPOTLIGHT_COLORS).toHaveLength(12);
+		for (const spotlightColor of MEDIA_EFFECT_SPOTLIGHT_COLORS) {
+			expect(normalizeDriveFileMediaEffect({
+				kind: 'pink-spotlight',
+				intensity: 'normal',
+				spotlightColor,
+			})).toEqual({
+				kind: 'pink-spotlight',
+				intensity: 'normal',
+				spotlightColor,
+			});
+		}
+		expect(normalizeDriveFileMediaEffect({
+			kind: 'pink-spotlight',
+			intensity: 'vivid',
+			spotlightColor: 'unknown-color',
+		})).toEqual({
+			kind: 'pink-spotlight',
+			intensity: 'vivid',
+			spotlightColor: 'pink',
+		});
+		// Non-flash-text / non-spotlight strips extra properties
 		expect(normalizeDriveFileMediaEffect({
 			kind: 'white-splash',
 			intensity: 'normal',
+			spotlightColor: 'cyan',
 			text: 'ignored',
 			textStyle: 'horror',
 		})).toEqual({
@@ -218,6 +248,26 @@ describe('DriveService.updateFile mediaEffect handling', () => {
 					textStyle: 'comic',
 					textSpeed: 'fast',
 					textSize: 'small',
+				},
+			},
+		});
+
+		await service.updateFile(file, {
+			mediaEffect: {
+				kind: 'pink-spotlight',
+				intensity: 'vivid',
+				spotlightColor: 'live',
+			},
+		}, localOwner);
+
+		expect(driveFilesRepository.update).toHaveBeenLastCalledWith('file-1', {
+			properties: {
+				width: 800,
+				height: 600,
+				mediaEffect: {
+					kind: 'pink-spotlight',
+					intensity: 'vivid',
+					spotlightColor: 'live',
 				},
 			},
 		});

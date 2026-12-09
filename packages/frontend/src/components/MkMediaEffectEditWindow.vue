@@ -73,6 +73,36 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
+			<div v-if="draftKind === 'pink-spotlight'" :class="$style.flashOptionsBox">
+				<div :class="$style.sectionLabel">{{ i18n.ts._mediaEffect.spotlightColor }}</div>
+				<div :class="$style.spotlightColorGrid">
+					<button
+						v-for="clr in MEDIA_EFFECT_SPOTLIGHT_SINGLE_COLORS"
+						:key="clr"
+						type="button"
+						class="_button"
+						:class="[$style.spotlightColorChip, { [$style.spotlightColorActive]: draftSpotlightColor === clr }]"
+						@click="draftSpotlightColor = clr"
+					>
+						<span :class="$style.spotlightSwatch" :style="{ background: MEDIA_EFFECT_SPOTLIGHT_COLOR_SWATCHES[clr] }"></span>
+						<span :class="$style.spotlightColorLabel">{{ MEDIA_EFFECT_SPOTLIGHT_COLOR_LABELS[clr] }}</span>
+					</button>
+				</div>
+				<div :class="$style.spotlightDynamicGrid">
+					<button
+						v-for="clr in MEDIA_EFFECT_SPOTLIGHT_DYNAMIC_COLORS"
+						:key="clr"
+						type="button"
+						class="_button"
+						:class="[$style.spotlightDynamicChip, { [$style.spotlightColorActive]: draftSpotlightColor === clr }]"
+						@click="draftSpotlightColor = clr"
+					>
+						<span :class="$style.spotlightSwatch" :style="{ background: MEDIA_EFFECT_SPOTLIGHT_COLOR_SWATCHES[clr] }"></span>
+						<span :class="$style.spotlightDynamicLabel">{{ MEDIA_EFFECT_SPOTLIGHT_COLOR_LABELS[clr] }}</span>
+					</button>
+				</div>
+			</div>
+
 			<div v-if="draftKind === 'flash-text'" :class="$style.flashOptionsBox">
 				<div :class="$style.sectionLabel">{{ i18n.ts._mediaEffect.flashTextLabel }}</div>
 				<input
@@ -233,6 +263,10 @@ import {
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_INTENSITY_LABELS,
 	MEDIA_EFFECT_LIST,
+	MEDIA_EFFECT_SPOTLIGHT_COLOR_LABELS,
+	MEDIA_EFFECT_SPOTLIGHT_COLOR_SWATCHES,
+	MEDIA_EFFECT_SPOTLIGHT_DYNAMIC_COLORS,
+	MEDIA_EFFECT_SPOTLIGHT_SINGLE_COLORS,
 	MEDIA_EFFECT_TEXT_MAX_LENGTH,
 	MEDIA_EFFECT_TEXT_SIZES,
 	MEDIA_EFFECT_TEXT_SIZE_LABELS,
@@ -250,6 +284,7 @@ import type {
 	MediaEffectConfig,
 	MediaEffectIntensity,
 	MediaEffectKind,
+	MediaEffectSpotlightColor,
 	MediaEffectTextSize,
 	MediaEffectTextSpeed,
 	MediaEffectTextStyle,
@@ -279,6 +314,7 @@ const dialog = useTemplateRef('dialog');
 const initial = normalizeMediaEffect(props.default);
 const draftKind = ref<MediaEffectKind | null>(initial?.kind ?? null);
 const draftIntensity = ref<MediaEffectIntensity>(initial?.intensity ?? 'normal');
+const draftSpotlightColor = ref<MediaEffectSpotlightColor>(initial?.spotlightColor ?? 'pink');
 const draftText = ref<string>(initial?.text ?? '');
 const draftTextStyle = ref<MediaEffectTextStyle>(initial?.textStyle ?? 'pop');
 const draftTextSpeed = ref<MediaEffectTextSpeed>(initial?.textSpeed ?? 'normal');
@@ -287,6 +323,13 @@ const activeCategory = ref<'all' | MediaEffectCategory>('all');
 
 const draftEffect = computed<MediaEffectConfig | null>(() => {
 	if (draftKind.value == null) return null;
+	if (draftKind.value === 'pink-spotlight') {
+		return normalizeMediaEffect({
+			kind: draftKind.value,
+			intensity: draftIntensity.value,
+			spotlightColor: draftSpotlightColor.value,
+		});
+	}
 	if (draftKind.value === 'flash-text') {
 		return normalizeMediaEffect({
 			kind: draftKind.value,
@@ -513,6 +556,73 @@ function submit(applyAll: boolean) {
 	text-align: center;
 	border: 1px solid var(--MI_THEME-divider);
 	background: var(--MI_THEME-bg);
+}
+
+.spotlightColorGrid {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 5px;
+}
+
+.spotlightColorChip {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 3px;
+	padding: 6px 2px;
+	border-radius: 8px;
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-bg);
+	min-width: 0;
+}
+
+.spotlightDynamicGrid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 5px;
+	margin-top: 2px;
+}
+
+.spotlightDynamicChip {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 6px 8px;
+	border-radius: 8px;
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-bg);
+	min-width: 0;
+}
+
+.spotlightColorActive {
+	border-color: var(--MI_THEME-accent);
+	background: var(--MI_THEME-accentedBg);
+	color: var(--MI_THEME-accent);
+}
+
+.spotlightSwatch {
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	flex-shrink: 0;
+	border: 1.5px solid rgba(128, 128, 128, 0.45);
+	box-sizing: border-box;
+}
+
+.spotlightColorLabel {
+	font-size: 0.72em;
+	font-weight: 700;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
+.spotlightDynamicLabel {
+	font-size: 0.76em;
+	font-weight: 700;
+	line-height: 1.2;
+	white-space: nowrap;
 }
 
 .notes {

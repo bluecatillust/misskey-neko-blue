@@ -1032,6 +1032,50 @@ forward/reverse `git apply --check`, TypeScript/Vue static checks, and
     `pnpm build`, `built/meta.json` (`2026.11.1-neko.blue.8`), and
     `misskey.service` restart.
 
+- Add spotlight color presets + live/random dynamic modes and disambiguate anime effect vs image effect menu labels (`2026.11.1-neko.blue.9`):
+  - Files: `package.json`, `locales/ja-JP.yml`,
+    `packages/i18n/src/autogen/locale.ts`,
+    `packages/backend/src/misc/media-effect.ts`,
+    `packages/backend/src/models/json-schema/drive-file.ts`,
+    `packages/backend/src/server/api/endpoints/drive/files/update.ts`,
+    `packages/backend/test/unit/core/DriveFileMediaEffect.ts`,
+    `packages/misskey-js/src/autogen/types.ts`,
+    `packages/frontend/src/utility/media-effect.ts`,
+    `packages/frontend/src/utility/media-effect-renderer.ts`,
+    `packages/frontend/src/components/MkMediaEffectEditWindow.vue`,
+    `packages/frontend/src/pages/media-effects-preview.vue`,
+    `packages/frontend/src/composables/use-uploader.ts`,
+    `packages/frontend/test/unit/media-effect.test.ts`.
+  - Extends `pink-spotlight` (displayed as `🔦 スポットライト`, keeping the
+    internal kind ID for full backward compatibility and zero DB migrations)
+    with optional `spotlightColor` in `DriveFile.properties.mediaEffect`: 10
+    hand-tuned single-color stage palettes (`pink`, `red`, `orange`, `yellow`,
+    `lime`, `green`, `cyan`, `blue`, `purple`, `white`) plus 2 dynamic modes
+    (`live` multi-color phase-shifted smooth cycling, and `random` synchronized
+    2.2s step switching across the 9 chromatic stage colors with a 0.28s
+    ease-out crossfade and no consecutive repeats). Existing posts without
+    `spotlightColor` automatically fall back to `pink`.
+  - Adds a compact 1-tap swatch picker (5×2 single colors + 2-column dynamic
+    modes) in both `MkMediaEffectEditWindow.vue` and
+    `/media-effects-preview`, updates summary/tooltip strings, and updates
+    `drive/files/update` + `DriveFile` JSON schema + `misskey-js` types.
+  - Disambiguates animated media effects from Misskey's built-in static image
+    editor effects in Japanese UI labels: `エフェクトを設定` →
+    `アニメエフェクトを設定`, `メディアエフェクトを設定` →
+    `アニメエフェクトを設定`, Drive detail / preview title `エフェクト` →
+    `アニメエフェクト`, and `_imageEffector.title` `エフェクト` →
+    `エフェクト加工`.
+  - Bumps root `package.json` version to `2026.11.1-neko.blue.9`.
+  - Validation (`2026.11.1-neko.blue.9` patch SHA-256
+    `c3934fbeaf4bb40dc04a2f4a5da91300a927ae75ef929e3fb3582f04ec98752c`): PASS on
+    the VPS (`Node.js 26.13.1`, `pnpm 12.20.0`) for `sha256sum -c`,
+    `git apply --check`, `i18n verify/build`, `misskey-js build`,
+    `backend/frontend typecheck` (0 errors), changed-file ESLint (0 errors),
+    backend `DriveFileMediaEffect.ts` (12/12), frontend Vitest (27 files / 292
+    tests, including `media-effect.test.ts` 8/8), full `pnpm build`,
+    `built/meta.json` (`2026.11.1-neko.blue.9`), `misskey.service` restart, and
+    live `/api/meta` returning `2026.11.1-neko.blue.9`.
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.11.1.

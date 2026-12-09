@@ -12,6 +12,7 @@ import { DriveService } from '@/core/DriveService.js';
 import {
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_KINDS,
+	MEDIA_EFFECT_SPOTLIGHT_COLORS,
 	MEDIA_EFFECT_TEXT_MAX_LENGTH,
 	MEDIA_EFFECT_TEXT_SIZES,
 	MEDIA_EFFECT_TEXT_SPEEDS,
@@ -86,6 +87,7 @@ export const paramDef = {
 			properties: {
 				kind: { type: 'string', enum: MEDIA_EFFECT_KINDS },
 				intensity: { type: 'string', enum: MEDIA_EFFECT_INTENSITIES },
+				spotlightColor: { type: 'string', enum: MEDIA_EFFECT_SPOTLIGHT_COLORS },
 				text: { type: 'string', maxLength: MEDIA_EFFECT_TEXT_MAX_LENGTH },
 				textStyle: { type: 'string', enum: MEDIA_EFFECT_TEXT_STYLES },
 				textSpeed: { type: 'string', enum: MEDIA_EFFECT_TEXT_SPEEDS },

@@ -279,7 +279,7 @@ export function useUploader(options: {
 
 			if (isMediaEffectSupportedMime(item.file.type)) {
 				menu.push({
-					text: i18n.ts._mediaEffect?.setEffect ?? 'エフェクトを設定',
+					text: i18n.ts._mediaEffect?.setEffect ?? 'アニメエフェクトを設定',
 					icon: 'ti ti-sparkles',
 					action: async () => {
 						const editableItems = items.value.filter(

@@ -8,6 +8,7 @@ import type {
 	MediaEffectConfig,
 	MediaEffectIntensity,
 	MediaEffectKind,
+	MediaEffectSpotlightColor,
 	MediaEffectTextSize,
 	MediaEffectTextSpeed,
 	MediaEffectTextStyle,
@@ -120,6 +121,89 @@ const FLASH_TEXT_SIZE_MUL: Readonly<Record<MediaEffectTextSize, number>> = {
 	normal: 0.74,
 	large: 1.02,
 };
+
+type RgbTuple = readonly [number, number, number];
+
+type SpotlightPalette = {
+	readonly deep: RgbTuple;
+	readonly main: RgbTuple;
+	readonly soft: RgbTuple;
+	readonly coreMid: RgbTuple;
+	readonly tint: RgbTuple;
+	readonly sparkCore: RgbTuple;
+	readonly isWhite?: boolean;
+};
+
+type SpotlightFixedColor = Exclude<MediaEffectSpotlightColor, 'live' | 'random'>;
+
+const SPOTLIGHT_FIXED_PALETTES: Readonly<Record<SpotlightFixedColor, SpotlightPalette>> = {
+	pink: { deep: [219, 39, 119], main: [236, 72, 153], soft: [244, 114, 182], coreMid: [251, 146, 208], tint: [255, 224, 244], sparkCore: [255, 245, 251] },
+	red: { deep: [220, 38, 38], main: [239, 68, 68], soft: [248, 113, 113], coreMid: [252, 165, 165], tint: [255, 228, 228], sparkCore: [255, 245, 245] },
+	orange: { deep: [234, 88, 12], main: [249, 115, 22], soft: [251, 146, 60], coreMid: [253, 186, 116], tint: [255, 237, 213], sparkCore: [255, 248, 238] },
+	yellow: { deep: [202, 138, 4], main: [234, 179, 8], soft: [250, 204, 21], coreMid: [253, 224, 71], tint: [254, 249, 195], sparkCore: [255, 253, 232] },
+	lime: { deep: [101, 163, 13], main: [132, 204, 22], soft: [163, 230, 53], coreMid: [190, 242, 100], tint: [236, 252, 203], sparkCore: [247, 254, 231] },
+	green: { deep: [5, 150, 105], main: [16, 185, 129], soft: [52, 211, 153], coreMid: [110, 231, 183], tint: [209, 250, 229], sparkCore: [236, 253, 245] },
+	cyan: { deep: [2, 132, 199], main: [14, 165, 233], soft: [56, 189, 248], coreMid: [125, 211, 252], tint: [224, 242, 254], sparkCore: [240, 249, 255] },
+	blue: { deep: [29, 78, 216], main: [59, 130, 246], soft: [96, 165, 250], coreMid: [147, 197, 253], tint: [219, 234, 254], sparkCore: [239, 246, 255] },
+	purple: { deep: [126, 34, 206], main: [168, 85, 247], soft: [192, 132, 252], coreMid: [216, 180, 254], tint: [243, 232, 255], sparkCore: [250, 245, 255] },
+	white: { deep: [148, 163, 184], main: [226, 232, 240], soft: [241, 245, 249], coreMid: [248, 250, 252], tint: [255, 255, 255], sparkCore: [255, 255, 255], isWhite: true },
+};
+
+const SPOTLIGHT_CYCLE_COLORS: readonly SpotlightFixedColor[] = [
+	'pink',
+	'red',
+	'orange',
+	'yellow',
+	'lime',
+	'green',
+	'cyan',
+	'blue',
+	'purple',
+];
+
+const SPOTLIGHT_RANDOM_HOLD_SECONDS = 2.2;
+const SPOTLIGHT_RANDOM_FADE_SECONDS = 0.28;
+
+function rgbaTuple(rgb: RgbTuple, alpha: number): string {
+	return `rgba(${Math.round(rgb[0])}, ${Math.round(rgb[1])}, ${Math.round(rgb[2])}, ${alpha})`;
+}
+
+function rgbTuple(rgb: RgbTuple): string {
+	return `rgb(${Math.round(rgb[0])}, ${Math.round(rgb[1])}, ${Math.round(rgb[2])})`;
+}
+
+function lerpRgbTuple(a: RgbTuple, b: RgbTuple, t: number): RgbTuple {
+	return [
+		a[0] + (b[0] - a[0]) * t,
+		a[1] + (b[1] - a[1]) * t,
+		a[2] + (b[2] - a[2]) * t,
+	];
+}
+
+function lerpSpotlightPalette(a: SpotlightPalette, b: SpotlightPalette, t: number): SpotlightPalette {
+	return {
+		deep: lerpRgbTuple(a.deep, b.deep, t),
+		main: lerpRgbTuple(a.main, b.main, t),
+		soft: lerpRgbTuple(a.soft, b.soft, t),
+		coreMid: lerpRgbTuple(a.coreMid, b.coreMid, t),
+		tint: lerpRgbTuple(a.tint, b.tint, t),
+		sparkCore: lerpRgbTuple(a.sparkCore, b.sparkCore, t),
+	};
+}
+
+function sampleLiveSpotlightPalette(pos: number): SpotlightPalette {
+	const count = SPOTLIGHT_CYCLE_COLORS.length;
+	const wrapped = ((pos % count) + count) % count;
+	const idxA = Math.floor(wrapped);
+	const idxB = (idxA + 1) % count;
+	const frac = wrapped - idxA;
+	const smooth = frac * frac * (3 - 2 * frac);
+	return lerpSpotlightPalette(
+		SPOTLIGHT_FIXED_PALETTES[SPOTLIGHT_CYCLE_COLORS[idxA]],
+		SPOTLIGHT_FIXED_PALETTES[SPOTLIGHT_CYCLE_COLORS[idxB]],
+		smooth,
+	);
+}
 
 type SplashContourNode = {
 	a: number;
@@ -625,6 +709,9 @@ export class MediaEffectCanvasRenderer {
 	private splashes: WhiteSplashItem[] = [];
 	private spotBeams: SpotlightBeam[] = [];
 	private spotCircles: SpotlightCircle[] = [];
+	private spotRandomPrevIdx = Math.floor(Math.random() * SPOTLIGHT_CYCLE_COLORS.length);
+	private spotRandomCurrIdx = (this.spotRandomPrevIdx + 1 + Math.floor(Math.random() * (SPOTLIGHT_CYCLE_COLORS.length - 1))) % SPOTLIGHT_CYCLE_COLORS.length;
+	private spotRandomTimer = 0;
 	private flashWords: FlashWordItem[] = [];
 	private cooldown = 0;
 	private disposed = false;
@@ -678,12 +765,22 @@ export class MediaEffectCanvasRenderer {
 				prev.textStyle !== effect.textStyle ||
 				prev.textSpeed !== effect.textSpeed ||
 				prev.textSize !== effect.textSize);
+		const spotlightColorChanged =
+			prev != null &&
+			effect != null &&
+			effect.kind === 'pink-spotlight' &&
+			(prev.spotlightColor ?? 'pink') !== (effect.spotlightColor ?? 'pink');
 		this.effect = effect;
 		if (!majorSame) {
 			this.resetState();
 		} else if (flashOptChanged) {
 			this.flashWords = [];
 			this.cooldown = 0.02;
+		} else if (spotlightColorChanged) {
+			this.burstAge = 0;
+			if (effect?.spotlightColor === 'random') {
+				this.spotRandomTimer = 0;
+			}
 		}
 		sharedTicker.syncLoop();
 	}
@@ -2230,19 +2327,52 @@ export class MediaEffectCanvasRenderer {
 		}
 	}
 
+	private getSpotlightRandomStepPalette(): SpotlightPalette {
+		const pPrev = SPOTLIGHT_FIXED_PALETTES[SPOTLIGHT_CYCLE_COLORS[this.spotRandomPrevIdx]];
+		const pCurr = SPOTLIGHT_FIXED_PALETTES[SPOTLIGHT_CYCLE_COLORS[this.spotRandomCurrIdx]];
+		if (this.spotRandomTimer >= SPOTLIGHT_RANDOM_FADE_SECONDS) return pCurr;
+		const raw = Math.min(1, this.spotRandomTimer / SPOTLIGHT_RANDOM_FADE_SECONDS);
+		const ease = 1 - Math.pow(1 - raw, 3);
+		return lerpSpotlightPalette(pPrev, pCurr, ease);
+	}
+
 	private drawPinkSpotlight(ctx: CanvasRenderingContext2D, w: number, h: number, dt: number, ic: IntensityTuning): void {
+		const colorMode: MediaEffectSpotlightColor = this.effect?.spotlightColor ?? 'pink';
+		const isLive = colorMode === 'live';
+		const isRandom = colorMode === 'random';
+
+		if (isRandom) {
+			this.spotRandomTimer += dt;
+			if (this.spotRandomTimer >= SPOTLIGHT_RANDOM_HOLD_SECONDS) {
+				this.spotRandomTimer = 0;
+				this.spotRandomPrevIdx = this.spotRandomCurrIdx;
+				const step = 1 + Math.floor(Math.random() * (SPOTLIGHT_CYCLE_COLORS.length - 1));
+				this.spotRandomCurrIdx = (this.spotRandomCurrIdx + step) % SPOTLIGHT_CYCLE_COLORS.length;
+			}
+		}
+
+		const fixedPal: SpotlightPalette = colorMode === 'live'
+			? sampleLiveSpotlightPalette(this.t * 0.42 + 1.3)
+			: colorMode === 'random'
+				? this.getSpotlightRandomStepPalette()
+				: SPOTLIGHT_FIXED_PALETTES[colorMode];
+		const whiteCoreMul = fixedPal.isWhite === true ? 1.18 : 1.0;
+
 		const burstBoost = this.burstAge < 0.85 ? (1 - this.burstAge / 0.85) * 0.35 : 0;
 		const diag = Math.hypot(w, h);
 
 		ctx.save();
+		const topPal = isLive ? sampleLiveSpotlightPalette(this.t * 0.42 + 1.3) : fixedPal;
 		const topWash = ctx.createLinearGradient(0, 0, 0, h * 0.75);
-		topWash.addColorStop(0, `rgba(236, 72, 153, ${Math.min(0.42, (0.2 + burstBoost * 0.4) * ic.alphaMul)})`);
-		topWash.addColorStop(0.55, `rgba(244, 114, 182, ${Math.min(0.18, 0.08 * ic.alphaMul)})`);
-		topWash.addColorStop(1, 'rgba(244, 114, 182, 0)');
+		topWash.addColorStop(0, rgbaTuple(topPal.main, Math.min(0.42, (0.2 + burstBoost * 0.4) * ic.alphaMul)));
+		topWash.addColorStop(0.55, rgbaTuple(topPal.soft, Math.min(0.18, 0.08 * ic.alphaMul)));
+		topWash.addColorStop(1, rgbaTuple(topPal.soft, 0));
 		ctx.fillStyle = topWash;
 		ctx.fillRect(0, 0, w, h);
 
-		for (const b of this.spotBeams) {
+		for (let i = 0; i < this.spotBeams.length; i++) {
+			const b = this.spotBeams[i];
+			const pal = isLive ? sampleLiveSpotlightPalette(this.t * 0.42 + i * 2.6) : fixedPal;
 			const sx = w * b.anchorX;
 			const sy = -h * 0.06;
 			const angle = Math.PI * 0.5 + b.baseAngle + Math.sin(this.t * b.freq + b.phase) * b.amp;
@@ -2256,10 +2386,10 @@ export class MediaEffectCanvasRenderer {
 			const yR = sy + Math.sin(angle + halfSpread) * beamLen;
 
 			const gBase = ctx.createLinearGradient(sx, sy, ex, ey);
-			gBase.addColorStop(0, `rgba(219, 39, 119, ${Math.min(0.62, (0.34 + burstBoost) * ic.alphaMul)})`);
-			gBase.addColorStop(0.45, `rgba(236, 72, 153, ${Math.min(0.42, (0.2 + burstBoost * 0.6) * ic.alphaMul)})`);
-			gBase.addColorStop(0.85, `rgba(244, 114, 182, ${Math.min(0.16, 0.06 * ic.alphaMul)})`);
-			gBase.addColorStop(1, 'rgba(244, 114, 182, 0)');
+			gBase.addColorStop(0, rgbaTuple(pal.deep, Math.min(0.62, (0.34 + burstBoost) * ic.alphaMul)));
+			gBase.addColorStop(0.45, rgbaTuple(pal.main, Math.min(0.42, (0.2 + burstBoost * 0.6) * ic.alphaMul)));
+			gBase.addColorStop(0.85, rgbaTuple(pal.soft, Math.min(0.16, 0.06 * ic.alphaMul)));
+			gBase.addColorStop(1, rgbaTuple(pal.soft, 0));
 			ctx.fillStyle = gBase;
 			ctx.beginPath();
 			ctx.moveTo(sx, sy);
@@ -2276,9 +2406,9 @@ export class MediaEffectCanvasRenderer {
 			const cxR = sx + Math.cos(angle + coreSpread) * beamLen;
 			const cyR = sy + Math.sin(angle + coreSpread) * beamLen;
 			const gCore = ctx.createLinearGradient(sx, sy, ex, ey);
-			gCore.addColorStop(0, `rgba(255, 228, 246, ${Math.min(0.55, (0.32 + burstBoost) * ic.alphaMul)})`);
-			gCore.addColorStop(0.5, `rgba(251, 146, 208, ${Math.min(0.28, 0.14 * ic.alphaMul)})`);
-			gCore.addColorStop(1, 'rgba(251, 146, 208, 0)');
+			gCore.addColorStop(0, rgbaTuple(pal.tint, Math.min(0.65, (0.32 + burstBoost) * ic.alphaMul * whiteCoreMul)));
+			gCore.addColorStop(0.5, rgbaTuple(pal.coreMid, Math.min(0.32, 0.14 * ic.alphaMul * whiteCoreMul)));
+			gCore.addColorStop(1, rgbaTuple(pal.coreMid, 0));
 			ctx.fillStyle = gCore;
 			ctx.beginPath();
 			ctx.moveTo(sx, sy);
@@ -2292,8 +2422,8 @@ export class MediaEffectCanvasRenderer {
 			const lampR = Math.min(w, h) * 0.075 * ic.sizeMul;
 			const gLamp = ctx.createRadialGradient(sx, lampY, 1, sx, lampY, lampR);
 			gLamp.addColorStop(0, `rgba(255, 255, 255, ${Math.min(0.95, 0.85 * ic.alphaMul)})`);
-			gLamp.addColorStop(0.35, `rgba(244, 114, 182, ${Math.min(0.75, 0.52 * ic.alphaMul)})`);
-			gLamp.addColorStop(1, 'rgba(236, 72, 153, 0)');
+			gLamp.addColorStop(0.35, rgbaTuple(pal.soft, Math.min(0.75, 0.52 * ic.alphaMul)));
+			gLamp.addColorStop(1, rgbaTuple(pal.main, 0));
 			ctx.fillStyle = gLamp;
 			ctx.beginPath();
 			ctx.arc(sx, lampY, lampR, 0, Math.PI * 2);
@@ -2301,23 +2431,28 @@ export class MediaEffectCanvasRenderer {
 		}
 
 		const spots: { cx: number; cy: number; r: number }[] = [];
-		for (const sc of this.spotCircles) {
+		for (let i = 0; i < this.spotCircles.length; i++) {
+			const sc = this.spotCircles[i];
+			const pal = isLive ? sampleLiveSpotlightPalette(this.t * 0.42 + i * 3.1 + 1.4) : fixedPal;
 			const cx = w * (0.5 + 0.32 * Math.sin(this.t * sc.fx + sc.px));
 			const cy = h * (0.52 + 0.28 * Math.cos(this.t * sc.fy + sc.py));
 			const r = Math.min(w, h) * sc.rFrac;
 			spots.push({ cx, cy, r });
 
 			const gPool = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
-			gPool.addColorStop(0, `rgba(255, 218, 240, ${Math.min(0.45, (0.24 + burstBoost * 0.5) * ic.alphaMul)})`);
-			gPool.addColorStop(0.58, `rgba(236, 72, 153, ${Math.min(0.36, (0.2 + burstBoost * 0.4) * ic.alphaMul)})`);
-			gPool.addColorStop(0.84, `rgba(219, 39, 119, ${Math.min(0.26, 0.14 * ic.alphaMul)})`);
-			gPool.addColorStop(1, 'rgba(219, 39, 119, 0)');
+			gPool.addColorStop(0, rgbaTuple(pal.tint, Math.min(0.45, (0.24 + burstBoost * 0.5) * ic.alphaMul)));
+			gPool.addColorStop(0.58, rgbaTuple(pal.main, Math.min(0.36, (0.2 + burstBoost * 0.4) * ic.alphaMul)));
+			gPool.addColorStop(0.84, rgbaTuple(pal.deep, Math.min(0.26, 0.14 * ic.alphaMul)));
+			gPool.addColorStop(1, rgbaTuple(pal.deep, 0));
 			ctx.fillStyle = gPool;
 			ctx.beginPath();
 			ctx.arc(cx, cy, r, 0, Math.PI * 2);
 			ctx.fill();
 
-			ctx.strokeStyle = `rgba(244, 114, 182, ${Math.min(0.52, 0.3 * ic.alphaMul)})`;
+			ctx.strokeStyle = rgbaTuple(
+				pal.isWhite === true ? pal.deep : pal.soft,
+				Math.min(0.52, (pal.isWhite === true ? 0.34 : 0.3) * ic.alphaMul),
+			);
 			ctx.lineWidth = this.mode === 'lightbox' ? 2.2 : 1.5;
 			ctx.beginPath();
 			ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
@@ -2326,9 +2461,9 @@ export class MediaEffectCanvasRenderer {
 			ctx.save();
 			ctx.globalCompositeOperation = 'lighter';
 			const gInner = ctx.createRadialGradient(cx, cy, 1, cx, cy, r * 0.72);
-			gInner.addColorStop(0, `rgba(255, 232, 248, ${Math.min(0.42, (0.22 + burstBoost * 0.5) * ic.alphaMul)})`);
-			gInner.addColorStop(0.6, `rgba(244, 114, 182, ${Math.min(0.22, 0.11 * ic.alphaMul)})`);
-			gInner.addColorStop(1, 'rgba(244, 114, 182, 0)');
+			gInner.addColorStop(0, rgbaTuple(pal.tint, Math.min(0.5, (0.22 + burstBoost * 0.5) * ic.alphaMul * whiteCoreMul)));
+			gInner.addColorStop(0.6, rgbaTuple(pal.soft, Math.min(0.25, 0.11 * ic.alphaMul * whiteCoreMul)));
+			gInner.addColorStop(1, rgbaTuple(pal.soft, 0));
 			ctx.fillStyle = gInner;
 			ctx.beginPath();
 			ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
@@ -2351,13 +2486,14 @@ export class MediaEffectCanvasRenderer {
 				const dist = Math.hypot(p.x - sp.cx, p.y - sp.cy);
 				if (dist < sp.r * 1.15) lit = Math.max(lit, 1.0);
 			}
+			const pal = isLive ? sampleLiveSpotlightPalette(this.t * 0.42 + p.phase) : fixedPal;
 			const twinkle = 0.45 + 0.55 * Math.sin(this.t * 3.8 + p.phase);
 			ctx.globalAlpha = Math.min(0.95, twinkle * lit * 0.75 * ic.alphaMul);
-			ctx.fillStyle = p.deep ? '#db2777' : '#f472b6';
+			ctx.fillStyle = rgbTuple(p.deep || pal.isWhite === true ? pal.deep : pal.soft);
 			ctx.beginPath();
 			ctx.arc(p.x, p.y, p.r * 1.15, 0, Math.PI * 2);
 			ctx.fill();
-			ctx.fillStyle = '#fff5fb';
+			ctx.fillStyle = rgbTuple(pal.sparkCore);
 			ctx.beginPath();
 			ctx.arc(p.x, p.y, p.r * 0.52, 0, Math.PI * 2);
 			ctx.fill();

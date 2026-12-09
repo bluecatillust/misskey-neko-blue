@@ -13311,7 +13311,7 @@ export interface Locale extends ILocale {
     };
     "_imageEffector": {
         /**
-         * エフェクト
+         * エフェクト加工
          */
         "title": string;
         /**
@@ -13795,15 +13795,15 @@ export interface Locale extends ILocale {
     };
     "_mediaEffect": {
         /**
-         * エフェクト
+         * アニメエフェクト
          */
         "title": string;
         /**
-         * エフェクトを設定
+         * アニメエフェクトを設定
          */
         "setEffect": string;
         /**
-         * メディアエフェクトを設定
+         * アニメエフェクトを設定
          */
         "editTitle": string;
         /**
@@ -13814,6 +13814,10 @@ export interface Locale extends ILocale {
          * エフェクトの強さ
          */
         "intensity": string;
+        /**
+         * スポットライトの色
+         */
+        "spotlightColor": string;
         /**
          * すべて
          */
