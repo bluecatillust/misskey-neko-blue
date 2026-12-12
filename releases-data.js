@@ -10,6 +10,44 @@ window.NEKO_RELEASES_META = {
 
 window.NEKO_RELEASES = [
 	{
+		version: '2026.11.1-neko.blue.10',
+		date: '2026-12-12',
+		commit: 'fb49b693fe3f02adab6419f68131fd16d14f10ae',
+		categories: ['feature', 'improve'],
+		title: 'ログインユーザー限定「絵文字メーカー」を追加＆通知・更新リンクを改善',
+		summary: 'ブラウザー内だけでテキストからカスタム絵文字（静止画 PNG・透過 Animated WebP・APNG・GIF）を作成できる「絵文字メーカー」を追加しました。あわせて、コピー通知などのトースト表示位置を画面下部へ移動し、アップデート通知のリンク先を本ページ先頭へ固定しています。',
+		highlights: [
+			{
+				label: 'ツールメニューに「絵文字メーカー」を追加（ログインユーザー限定）',
+				text: 'メニュー → もっと → ツール →「絵文字メーカー」（/emoji-maker）から利用できます。定番 5 種＋デザイン 9 種の計 14 フォント（選択時に自動読込）、文字色・グラデーション・アウトライン・立体感・職人モードに対応しています。',
+			},
+			{
+				label: '豊富なアニメ＆エフェクト・透過 Animated WebP / APNG / GIF 書き出し',
+				text: 'MEGAMOJI をベースに、10 種のアニメーション・12 種の WebGL 特殊効果・23 種の変形／シャドウ／背景／反転エフェクトを搭載。透過がきれいな Animated WebP（既定）と APNG、従来の GIF を選べ、WebP 非対応ブラウザーでは自動で APNG へ切り替わります。',
+			},
+			{
+				label: 'neko.blue 向け幅広プリセット＆実寸プレビュー・ドライブ連携',
+				text: '1:1 / 2:1 / 3:1 の幅広絵文字プリセットと、ライト／ダーク背景でのノート本文・リアクションボタン実寸プレビューを搭載。作成した絵文字はダウンロードのほか、ドライブへ直接保存したり、そのまま添付してノート作成画面を開けます。',
+			},
+			{
+				label: 'トースト通知を画面下部中央へ移動＆更新通知リンクを固定',
+				text: '「クリップボードにコピーされました」などのトースト通知を画面下部中央（モバイルでは下部バーの上）へ移動し、タイムライン上部や投稿欄と重ならないようにしました。アップデート通知の「新機能を見る」リンクも常に本ページの先頭を開くよう固定しています。',
+			},
+		],
+		links: [
+			{
+				label: '絵文字メーカーを開く（要ログイン）',
+				url: 'https://neko.blue/emoji-maker',
+			},
+		],
+		techNotes: [
+			'MEGAMOJI（MIT License）をベースに Vue 3 Composition API / TypeScript へ移植し、再配布制限のあるフォントを除外した 14 フォントとライセンス表記を同梱',
+			'APNG・Animated WebP・GIF89a エンコーダーを純粋 TypeScript で実装（新規 npm 依存・DBマイグレーション・バックエンド変更なし）',
+			'MkToast.vue は --MI-minBottomSpacing を用いた下部中央配置へ変更、MkUpdated.vue は固定 URL へ変更',
+			'ルート package.json および built/meta.json のバージョンを 2026.11.1-neko.blue.10 へ更新',
+		],
+	},
+	{
 		version: '2026.11.1-neko.blue.9.1',
 		date: '2026-12-09',
 		commit: '899888e0b16fb3897685f361db7aa9977e71637d',
