@@ -18,6 +18,7 @@ vi.mock('@/utility/lightbox.js', () => ({ isPreviewable: () => false, getType: (
 vi.mock('@/i18n.js', () => ({ i18n: { ts: {
 	_uploader: { videoFormat: 'format', videoCompatible: 'compatible', videoLegacy: 'legacy', videoLegacyWarning: 'warning', videoConversionFailed: 'failed', videoTooLarge: 'large', videoHdrUnsupported: 'hdr', videoCanceled: 'canceled' },
 	rename: 'rename', sensitive: 'sensitive', describeFile: 'caption', compress: 'compress', none: 'none', low: 'low', medium: 'medium', high: 'high', upload: 'upload', remove: 'remove', retry: 'retry',
+	_compression: { _quality: { high: 'high', medium: 'medium', low: 'low' }, _size: { large: 'large', medium: 'medium', small: 'small' } },
 } } }));
 
 const apps: ReturnType<typeof createApp>[] = [];

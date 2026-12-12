@@ -6,8 +6,8 @@ Misskey version used by `neko.blue`.
 ## Base version
 
 - Upstream project: <https://github.com/misskey-dev/misskey>
-- Misskey version: `2026.11.1-neko.blue.8` (upstream `2026.11.1`)
-- Upstream commit: `f14aeee1bdb6a97e8f5d1ff3ecfb570cc5ad608c`
+- Misskey version: `2026.12.0-neko.blue` (upstream `2026.12.0`)
+- Upstream commit: `94c43586fb2e84f3ff5561a4e0f8e6cda4beac5b`
 - License: GNU Affero General Public License v3.0 (`AGPL-3.0-only`)
 
 The earlier 2026.10.1 update imported the source snapshot used for that upgrade
@@ -28,15 +28,39 @@ It retained all customizations below, including the image-classification
 and GIF/WebP original-image changes. Upstream's recursive `withMyPollVotes`
 fix and the local multiple-reaction helpers coexist in `NoteEntityService`.
 
-The 2026.11.1 update imports the same update patch used for the VPS upgrade,
-based on public commit `a4760f83e6b7e7bb250e72be6060ce5b9fe34dc4`.
+The earlier 2026.11.1 update imported the same update patch used for the VPS
+upgrade, based on public commit `a4760f83e6b7e7bb250e72be6060ce5b9fe34dc4`.
 The patch SHA-256 is
 `4d5cd67a912ab748642c8ac8f8a4542e16ee5f597144aad505746a90a797e24f`.
-It retains all customizations below, including hard emoji mute, recent custom
+It retained all customizations below, including hard emoji mute, recent custom
 emojis, modal Drive file details, `outgoingAddressFamily` alongside upstream's
 `proxyForHpagent` in `HttpRequestService`, and `isCustomEmojiImagePath`
 alongside hard emoji mute in `MkCustomEmoji`.
-The application reports `2026.11.1-neko.blue`; the suffix identifies this
+
+The 2026.12.0 update imports the same update patch used for the VPS upgrade,
+based on public commit `fb49b693fe3f02adab6419f68131fd16d14f10ae`
+(`2026.11.1-neko.blue.10`).
+The patch SHA-256 is
+`b6ecd28b77f385cc64b625c5679f5d367b62c4cf72968772924ab5ac8c0a0e3d`.
+It retains all customizations below while integrating upstream 2026.12.0
+changes: `inactiveLoginProtection` alongside upstream's `ioredis` v6 default
+`protocol: 2` (RESP2) in `config.ts`, `outgoingAddressFamily` alongside
+`discardResponseBody` in `HttpRequestService`, multiple reactions alongside
+`packMany` user deduplication and `aggregateNoteEmojis` optimizations in
+`NoteEntityService`, `emailOtp`/`inactiveChallengeId` alongside multipart field
+limits in `ApiServerService`, `/fx/:note` alongside `vary` v2 in
+`ClientServerService`, `options.inModal` alongside bulk Drive file move
+(`moveAction`) in `getDriveFileMenu`/`MkDrive.file.vue`, `choseAndClose: false`
+alongside reused `MkEmojiPickerDialog` (`manualShowing`) in `reaction-picker.ts`,
+hard emoji mute and wide custom emoji spans alongside `canReact` and computed
+`customEmojiFolderRoot` in `MkEmojiPicker`, media effects and seasonal-effect
+pause alongside pinch-to-close, reduced animation, and `focusTrap(el, { zIndex })`
+in `MkLightbox`, post-submission locking alongside scheduled-post `emit('posted')`
+and hashtag reset in `MkPostForm`, forced image compression/video conversion
+alongside `isSensitiveForced` and updated compression labels in `use-uploader.ts`
+(and matching unit-test mocks), and `@ffmpeg/core`/`@ffmpeg/ffmpeg` in
+`packages/frontend/package.json` and `pnpm-lock.yaml`.
+The application reports `2026.12.0-neko.blue`; the suffix identifies this
 modified distribution rather than changing the upstream base release.
 
 ## Local modifications
@@ -1194,16 +1218,18 @@ native Node.js v26.13.1 runtime/syntax checks also pass.
 
 ## Build and configuration
 
-Follow the upstream installation and build instructions for Misskey 2026.11.1.
-The repository selects Node.js 26.13.1 and pnpm 12.20.0. Its supported Node.js
+Follow the upstream installation and build instructions for Misskey 2026.12.0.
+The repository selects Node.js 26.13.1 and pnpm 12.24.0. Its supported Node.js
 release lines are 24 (24.22.3 or newer) and 26 (26.13.1 or newer).
+Misskey 2026.12.0 updates `ioredis` to v6 while keeping RESP2 (`protocol: 2`)
+as the default unless `protocol: 3` is configured explicitly.
 Review upstream's Sentry configuration changes if that integration is enabled.
 Install dependencies from the lockfile before building this video-enabled source.
 The official `scripts/start.mjs` entry point supports direct startup with
 `NODE_ENV=production node ./scripts/start.mjs`, avoiding the package-manager
 wrapper. This publication includes that upstream script, not the VPS-specific
 systemd drop-in, Node.js installer or runtime paths. The VPS now runs Node.js
-26.13.1, pnpm 12.20.0 and this direct startup method.
+26.15.0, pnpm 12.24.0 and this direct startup method.
 Runtime configuration and secrets are deliberately not included in this
 repository. In particular, `.config/default.yml`, environment files,
 credentials, uploaded files, and database contents must remain private.
@@ -1211,7 +1237,35 @@ credentials, uploaded files, and database contents must remain private.
 The complete local code changes can be reviewed by comparing this source tree
 with the upstream commit shown above.
 
-### Validation of the 2026.11.1 publication
+### Validation of the 2026.12.0 publication
+
+- PASS: the imported source matches the VPS-applied update patch
+  (`b6ecd28b77f385cc64b625c5679f5d367b62c4cf72968772924ab5ac8c0a0e3d`).
+  `scripts/check-spdx.mjs` (2,578 files) and clean forward/reverse
+  `git apply --check` pass.
+- PASS: the new migration (`1796020350111-TruncateUserEmojis.js`),
+  `CHANGELOG.md` and all updated non-Japanese locale files are verbatim
+  upstream 2026.12.0 (146 non-overlapping files byte-identical to upstream).
+  No non-Japanese translations were edited manually, and the existing custom
+  migration (`1790352000000-MultipleNoteReactions.js`) is untouched.
+- PASS on the VPS with Node.js 26.15.0 and pnpm 12.24.0: `sha256sum -c`,
+  patch application, `pnpm install --frozen-lockfile`, `pnpm build`,
+  `package.json` and `built/meta.json` reporting `2026.12.0-neko.blue`,
+  `pnpm migrate` (`TruncateUserEmojis1796020350111` committed), direct startup
+  via `scripts/start.mjs` (master/worker active), public
+  `https://neko.blue/api/meta` returning `2026.12.0-neko.blue`,
+  `pnpm --filter i18n verify`, `pnpm --filter frontend typecheck`
+  (`vue-tsc --noEmit`, 0 errors), merged-source ESLint across all 11 frontend
+  and 5 backend overlapping source files (0 errors; pre-existing blank-line
+  style notices remain in `use-uploader-image.test.ts` and
+  `use-uploader-video.test.ts`), and `pnpm --filter frontend test`
+  (30 files / 314 tests passing, including upstream's `drive.test.ts`,
+  `lightbox.test.ts`, `paginator.test.ts` and all custom unit tests).
+- SKIPPED locally: local `pnpm install`, e2e/federation tests and
+  migration-schema checks (no local `pnpm` or test PostgreSQL/Redis services
+  were available in the local publication environment).
+
+### Historical validation of the 2026.11.1 publication
 
 - PASS: the imported source matches the VPS-applied update patch
   (`4d5cd67a912ab748642c8ac8f8a4542e16ee5f597144aad505746a90a797e24f`).

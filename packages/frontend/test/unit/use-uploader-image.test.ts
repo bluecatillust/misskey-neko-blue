@@ -55,6 +55,10 @@ vi.mock('@/i18n.js', () => ({
 			low: 'low',
 			medium: 'medium',
 			high: 'high',
+			_compression: {
+				_quality: { high: 'high', medium: 'medium', low: 'low' },
+				_size: { large: 'large', medium: 'medium', small: 'small' },
+			},
 			upload: 'upload',
 			remove: 'remove',
 			cropImage: 'crop',
@@ -183,9 +187,13 @@ describe('image uploader forced compression integration', () => {
 
 		const children = getCompressMenuChildren(uploader);
 		expect(children.some(entry => entry.text === 'none')).toBe(false);
-		expect(children.map(entry => entry.text)).toEqual(['low', 'medium', 'high']);
+		expect(children.map(entry => entry.text)).toEqual([
+			'low (high; large)',
+			'medium (medium; medium)',
+			'high (low; small)',
+		]);
 
-		children.find(entry => entry.text === 'low').action();
+		children.find(entry => entry.text.startsWith('low')).action();
 		await settle();
 		expect(uploader.items.value[0].compressionLevel).toBe(1);
 		expect(state.compress).toHaveBeenLastCalledWith(expect.any(File), expect.objectContaining({

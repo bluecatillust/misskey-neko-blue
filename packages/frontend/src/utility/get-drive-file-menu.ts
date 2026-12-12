@@ -130,7 +130,7 @@ async function deleteFile(file: Misskey.entities.DriveFile) {
 /** 自分のドライブファイルを操作する際のメニュー */
 export function getDriveFileMenu(
 	file: Misskey.entities.DriveFile,
-	folder?: Misskey.entities.DriveFolder | null,
+	moveAction = () => move(file),
 	options: { inModal?: boolean; } = {},
 ): MenuItem[] {
 	const _isImage = file.type.startsWith('image/');
@@ -154,7 +154,7 @@ export function getDriveFileMenu(
 	}, {
 		text: i18n.ts.move,
 		icon: 'ti ti-folder-symlink',
-		action: () => move(file),
+		action: moveAction,
 	}, {
 		text: file.isSensitive ? i18n.ts.unmarkAsSensitive : i18n.ts.markAsSensitive,
 		icon: file.isSensitive ? 'ti ti-eye' : 'ti ti-eye-exclamation',

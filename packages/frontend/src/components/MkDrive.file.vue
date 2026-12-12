@@ -50,10 +50,11 @@ import { DI } from '@/di.js';
 
 const props = withDefaults(defineProps<{
 	file: Misskey.entities.DriveFile;
-	folder: Misskey.entities.DriveFolder | null;
 	isSelected?: boolean;
 	isDisabled?: boolean;
+	moveSelectedFiles?: () => Promise<void>;
 }>(), {
+	moveSelectedFiles: undefined,
 	isSelected: false,
 	isDisabled: false,
 });
@@ -69,7 +70,8 @@ const inModal = inject(DI.inModal, false);
 const title = computed(() => `${props.file.name}\n${props.file.type} ${bytes(props.file.size)}`);
 
 function onContextmenu(ev: PointerEvent) {
-	os.contextMenu(getDriveFileMenu(props.file, props.folder, { inModal }), ev);
+	// 選択中のファイルでは、「移動」で選択中のファイルをまとめて移動する
+	os.contextMenu(getDriveFileMenu(props.file, props.isSelected ? props.moveSelectedFiles : undefined, { inModal }), ev);
 }
 
 function onDragstart(ev: DragEvent) {
