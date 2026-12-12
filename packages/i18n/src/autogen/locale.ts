@@ -13919,4 +13919,42 @@ export interface Locale extends ILocale {
          */
         "nextMedia": string;
     };
+    "_emojiMaker": {
+        /**
+         * 絵文字メーカー
+         */
+        "title": string;
+        /**
+         * テキストから透過PNG・Animated WebP・APNG・GIFのカスタム絵文字をブラウザー内だけで作成できます。作成した画像はダウンロードしたり、そのままドライブへ保存・ノート投稿できます。
+         */
+        "description": string;
+        /**
+         * お使いのブラウザーは Animated WebP の書き出しに非対応のため、アニメーション出力を自動で APNG に切り替えました。
+         */
+        "webpFallbackNotice": string;
+        /**
+         * ドライブに保存しました
+         */
+        "savedToDrive": string;
+        /**
+         * ドライブへの保存に失敗しました
+         */
+        "uploadFailed": string;
+        /**
+         * 画像をダウンロード
+         */
+        "downloadButton": string;
+        /**
+         * ドライブに保存
+         */
+        "saveToDriveButton": string;
+        /**
+         * ドライブに保存してノート作成
+         */
+        "saveAndPostButton": string;
+        /**
+         * クレジット・収録フォントのライセンスを表示
+         */
+        "creditSummary": string;
+    };
 }

@@ -599,6 +599,10 @@ export const ROUTE_DEF = [{
 	component: page(() => import('@/pages/media-effects-preview.vue')),
 	loginRequired: false,
 }, {
+	path: '/emoji-maker',
+	component: page(() => import('@/pages/emoji-maker.vue')),
+	loginRequired: true,
+}, {
 	path: '/fx/:noteId',
 	component: page(() => import('@/pages/media-effect-note.vue')),
 	loginRequired: false,

@@ -52,16 +52,15 @@ onMounted(() => {
 .transition_toast_enterFrom,
 .transition_toast_leaveTo {
 	opacity: 0;
-	transform: translateY(-100%);
+	transform: translateY(100%);
 }
 
 .root {
 	position: fixed;
 	left: 0;
 	right: 0;
-	top: 50px;
+	bottom: calc(var(--MI-minBottomSpacing, 0px) + 16px);
 	margin: 0 auto;
-	margin-top: 16px;
 	min-width: 300px;
 	max-width: calc(100% - 32px);
 	width: min-content;

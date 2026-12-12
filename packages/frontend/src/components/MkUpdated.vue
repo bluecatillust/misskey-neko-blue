@@ -34,7 +34,7 @@ const isBeta = version.includes('-beta') || version.includes('-alpha') || versio
 
 function whatIsNew() {
 	modal.value?.close();
-	window.open(`https://bluecatillust.github.io/misskey-neko-blue/#${version}`, '_blank', 'noopener,noreferrer');
+	window.open('https://bluecatillust.github.io/misskey-neko-blue/', '_blank', 'noopener,noreferrer');
 }
 
 onMounted(() => {

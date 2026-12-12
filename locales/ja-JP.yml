@@ -3721,3 +3721,13 @@ _mediaEffect:
   stageThemeLight: "ライト背景"
   previousMedia: "前のメディア"
   nextMedia: "次のメディア"
+_emojiMaker:
+  title: "絵文字メーカー"
+  description: "テキストから透過PNG・Animated WebP・APNG・GIFのカスタム絵文字をブラウザー内だけで作成できます。作成した画像はダウンロードしたり、そのままドライブへ保存・ノート投稿できます。"
+  webpFallbackNotice: "お使いのブラウザーは Animated WebP の書き出しに非対応のため、アニメーション出力を自動で APNG に切り替えました。"
+  savedToDrive: "ドライブに保存しました"
+  uploadFailed: "ドライブへの保存に失敗しました"
+  downloadButton: "画像をダウンロード"
+  saveToDriveButton: "ドライブに保存"
+  saveAndPostButton: "ドライブに保存してノート作成"
+  creditSummary: "クレジット・収録フォントのライセンスを表示"

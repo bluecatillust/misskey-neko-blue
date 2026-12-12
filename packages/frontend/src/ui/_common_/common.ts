@@ -34,6 +34,15 @@ function toolsMenuItems(): MenuItem[] {
 		icon: 'ti ti-sparkles',
 	}];
 
+	if ($i) {
+		items.push({
+			type: 'link',
+			to: '/emoji-maker',
+			text: i18n.ts._emojiMaker.title,
+			icon: 'ti ti-mood-plus',
+		});
+	}
+
 	if ($i && ($i.isAdmin || $i.policies.canManageCustomEmojis)) {
 		items.push({
 			type: 'link',

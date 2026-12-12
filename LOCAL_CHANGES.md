@@ -1110,6 +1110,88 @@ forward/reverse `git apply --check`, TypeScript/Vue static checks, and
     `misskey.service` restart, and live `GET /fx/test` returning
     `<title>アニメエフェクト | neko.blue</title>`.
 
+### Add login-only text Emoji Maker with Animated WebP, APNG, and GIF export (`2026.11.1-neko.blue.10`)
+
+Files:
+
+- `package.json`
+- `locales/ja-JP.yml`
+- `packages/i18n/src/autogen/locale.ts`
+- `packages/frontend/src/router.definition.ts`
+- `packages/frontend/src/ui/_common_/common.ts`
+- `packages/frontend/src/components/MkUpdated.vue`
+- `packages/frontend/src/components/MkToast.vue`
+- `packages/frontend/src/pages/emoji-maker.vue`
+- `packages/frontend/src/utility/emoji-maker/` (`types.ts`, `constants.ts`,
+  `color.ts`, `matrix.ts`, `canvas.ts`, `text-image.ts`, `easings.ts`,
+  `animations.ts`, `effects.ts`, `webgl.ts`, `webgl-shaders.ts`,
+  `webgl-effects.ts`, `apng.ts`, `webp.ts`, `gif.ts`, `renderer.ts`)
+- `packages/frontend/assets/emoji-maker/fonts/` (14 redistributable `.woff`
+  fonts; `TamanegiKaishoGeki` is intentionally excluded per its license)
+- `packages/frontend/assets/emoji-maker/licenses/` (`MEGAMOJI-MIT.txt`,
+  `ofl1-1-no-rfn.txt`, `mplus.txt`, `chikarayowaku.txt`)
+- `packages/frontend/test/unit/emoji-maker.test.ts`
+
+Signed-in `neko.blue` users can create custom text emojis in the browser via
+`More -> Tools -> 絵文字メーカー` (`/emoji-maker`):
+
+- Access control and zero-dependency client architecture:
+  - `/emoji-maker` sets `loginRequired: true` in `router.definition.ts` and the
+    Tools menu entry is gated by `if ($i)`, so logged-out guests do not see the
+    menu entry and cannot load the tool page.
+  - Requires no backend API changes, no database migration, and no new npm
+    dependencies (`pnpm-lock.yaml` unchanged): color conversion, high-quality
+    downscaling, APNG muxing, Animated WebP muxing, and GIF89a encoding
+    (Floyd-Steinberg alpha dithering, median-cut 256-color quantization, and LZW
+    compression) are implemented in pure TypeScript.
+- Text authoring, animations, and WebGL effects (derived from MEGAMOJI,
+  `Copyright (c) zk-phi`, MIT License):
+  - Includes 14 bundled fonts loaded on demand via `FontFace` only when
+    selected, alignment/color/gradient/outline/3D/padding/line-spacing controls,
+    10 animations (with reverse playback), 12 WebGL fragment-shader effects, 23
+    Canvas 2D deformation/shadow/background/flip effects, 4 easings, and expert
+    mode controls for single-tile custom emojis.
+  - Defaults animated output to transparent Animated WebP with APNG and GIF
+    options, automatically falling back to APNG with a notice on browsers that
+    do not support `canvas.toBlob('image/webp')`; static emojis export as
+    transparent PNG.
+- Misskey integration and credits:
+  - Provides wide-emoji aspect presets (`1:1`, `2:1`, `3:1`) tuned for
+    `neko.blue`'s wide picker and reaction width settings, plus simultaneous
+    light/dark Misskey note-body and reaction-pill previews.
+  - Supports direct browser download, saving to Drive (`uploadFile` into the
+    user's default upload folder `prefer.s.uploadFolder`), and saving to Drive
+    followed by opening the post composer (`os.post({ initialFiles })`) with an
+    empty body ready for user input.
+  - Displays MEGAMOJI attribution and individual copyright/license notices for
+    all 14 bundled fonts on the page.
+- UI fixes included in `2026.11.1-neko.blue.10`:
+  - `MkUpdated.vue`: Points the "What's new" link to the fixed URL
+    `https://bluecatillust.github.io/misskey-neko-blue/` instead of appending
+    `#${version}`.
+  - `MkToast.vue`: Moves toast notifications (such as "Copied to clipboard")
+    from top-center to bottom-center using
+    `bottom: calc(var(--MI-minBottomSpacing, 0px) + 16px)` with a bottom
+    slide-in/out transition so they do not overlap the timeline header or note
+    composer dialog while avoiding the mobile footer bar.
+- Bumps root `package.json` version to `2026.11.1-neko.blue.10`.
+
+Validation (`2026.11.1-neko.blue.10` patch SHA-256
+`ebe7c90beb6a40f1fe385cae1fea8f62b433ba6ecca53e1b9a8dedc17a258949`): PASS on the
+VPS (`Node.js v26.15.0` at runtime) for `sha256sum -c`,
+`git apply --exclude=LOCAL_CHANGES.md --check` / `git apply`,
+`pnpm --filter i18n verify`, `pnpm --filter i18n build`,
+`pnpm --filter frontend typecheck` (`vue-tsc --noEmit`, 0 errors), changed/new
+file ESLint (`MkUpdated.vue`, `MkToast.vue`, `emoji-maker.vue`,
+`router.definition.ts`, `common.ts`, `utility/emoji-maker/*.ts`,
+`emoji-maker.test.ts`, 0 errors), frontend Vitest (28 files / 300 tests,
+including `emoji-maker.test.ts` 6/6), full production `pnpm build`,
+`built/meta.json` (`2026.11.1-neko.blue.10`), `misskey.service` restart
+(master/worker active), and live `/api/meta` returning
+`2026.11.1-neko.blue.10`. Local `node scripts/check-spdx.mjs` (2,556 files),
+`git diff --check`, clean `HEAD` forward/reverse `git apply --check`, and
+native Node.js v26.13.1 runtime/syntax checks also pass.
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.11.1.
