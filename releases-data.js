@@ -5,7 +5,6 @@ window.NEKO_RELEASES_META = {
 	repoUrl: 'https://github.com/bluecatillust/misskey-neko-blue',
 	upstreamRepoUrl: 'https://github.com/misskey-dev/misskey',
 	versionRule: '上流バージョン-neko.blue（独自機能追加・修正ごとに .1, .2 ... の連番を付与）',
-	note: '※ 2026.11.1-neko.blue 〜 2026.11.1-neko.blue.6 は 2026.11.1 系での更新履歴を遡って採番したものです。2026.11.1-neko.blue.7 以降はアプリ内の表記も連番を合わせて更新しています。',
 };
 
 window.NEKO_RELEASES = [

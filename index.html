@@ -225,6 +225,10 @@
 		margin-bottom: 14px;
 	}
 
+	.hero-stats:last-child {
+		margin-bottom: 0;
+	}
+
 	.stat-chip {
 		display: inline-flex;
 		align-items: center;
@@ -756,7 +760,12 @@
 	// Fill hero
 	document.getElementById('hero-title').textContent = meta.siteTitle || 'neko.blue アップデート履歴';
 	document.getElementById('hero-subtitle').textContent = meta.subtitle || '';
-	document.getElementById('hero-note').textContent = meta.note || '';
+	const heroNoteEl = document.getElementById('hero-note');
+	if (meta.note) {
+		heroNoteEl.textContent = meta.note;
+	} else {
+		heroNoteEl.remove();
+	}
 
 	function getSeries(version) {
 		return String(version || '').split('-')[0] || 'other';
