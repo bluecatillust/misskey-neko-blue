@@ -357,7 +357,84 @@
 		text-decoration: none;
 	}
 
+	.toc-link.toc-archive {
+		border-style: dashed;
+		color: var(--fg-muted);
+	}
+
+	.toc-link.toc-archive:hover {
+		color: var(--accent);
+	}
+
 	.release-list {
+		display: flex;
+		flex-direction: column;
+		gap: 20px;
+	}
+
+	details.archive-group {
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		padding: 16px 20px;
+		box-shadow: var(--shadow);
+		scroll-margin-top: 76px;
+		transition: border-color 0.2s ease, box-shadow 0.2s ease;
+	}
+
+	details.archive-group:target,
+	details.archive-group.is-highlighted {
+		border-color: var(--accent);
+		box-shadow: var(--shadow), var(--shadow-focus);
+	}
+
+	details.archive-group > summary {
+		cursor: pointer;
+		list-style: none;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		font-weight: 700;
+		font-size: 15px;
+		color: var(--fg);
+		user-select: none;
+	}
+
+	details.archive-group > summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.archive-summary-left {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		flex-wrap: wrap;
+	}
+
+	.archive-summary-right {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 12.5px;
+		font-weight: 600;
+		color: var(--fg-muted);
+	}
+
+	.archive-chevron {
+		display: inline-block;
+		transition: transform 0.2s ease;
+	}
+
+	details.archive-group[open] > summary .archive-chevron {
+		transform: rotate(90deg);
+	}
+
+	.archive-cards {
+		margin-top: 18px;
+		padding-top: 18px;
+		border-top: 1px solid var(--border);
 		display: flex;
 		flex-direction: column;
 		gap: 20px;
@@ -681,13 +758,38 @@
 	document.getElementById('hero-subtitle').textContent = meta.subtitle || '';
 	document.getElementById('hero-note').textContent = meta.note || '';
 
+	function getSeries(version) {
+		return String(version || '').split('-')[0] || 'other';
+	}
+
+	function getArchiveId(series) {
+		return `series-${series}`;
+	}
+
+	const latestSeries = releases.length > 0 ? getSeries(releases[0].version) : '';
+	const seriesOrder = [];
+	const seriesGroups = new Map();
+	for (const r of releases) {
+		const series = getSeries(r.version);
+		if (!seriesGroups.has(series)) {
+			seriesOrder.push(series);
+			seriesGroups.set(series, []);
+		}
+		seriesGroups.get(series).push(r);
+	}
+
 	const statsEl = document.getElementById('hero-stats');
 	if (releases.length > 0) {
 		const latest = releases[0];
+		const latestCount = (seriesGroups.get(latestSeries) || []).length;
+		const archivedCount = releases.length - latestCount;
+		const countText = archivedCount > 0
+			? `${releases.length} 件（${latestSeries} 系 ${latestCount} 件・過去 ${archivedCount} 件）`
+			: `${releases.length} 件（${latestSeries} 系）`;
 		const stats = [
 			['最新リリース', latest.version],
 			['最終更新日', latest.date],
-			['掲載件数', `${releases.length} 件（2026.11.1 系）`],
+			['掲載件数', countText],
 		];
 		for (const [k, v] of stats) {
 			const chip = document.createElement('span');
@@ -729,18 +831,29 @@
 		render();
 	});
 
-	// Build TOC
+	// Build TOC (latest series: per-version links, archived series: single link to collapsible archive)
 	const tocEl = document.getElementById('toc');
 	const tocLabel = document.createElement('span');
 	tocLabel.className = 'toc-label';
 	tocLabel.textContent = 'バージョン一覧:';
 	tocEl.appendChild(tocLabel);
-	for (const r of releases) {
-		const a = document.createElement('a');
-		a.className = 'toc-link';
-		a.href = `#${r.version}`;
-		a.textContent = r.version;
-		tocEl.appendChild(a);
+	for (const series of seriesOrder) {
+		const group = seriesGroups.get(series) || [];
+		if (series === latestSeries) {
+			for (const r of group) {
+				const a = document.createElement('a');
+				a.className = 'toc-link';
+				a.href = `#${r.version}`;
+				a.textContent = r.version;
+				tocEl.appendChild(a);
+			}
+		} else {
+			const a = document.createElement('a');
+			a.className = 'toc-link toc-archive';
+			a.href = `#${getArchiveId(series)}`;
+			a.textContent = `${series} 系（${group.length}件・折りたたみ）`;
+			tocEl.appendChild(a);
+		}
 	}
 
 	function matches(r) {
@@ -910,16 +1023,85 @@
 			listEl.appendChild(empty);
 			return;
 		}
+		const isFiltering = activeCategory !== 'all' || Boolean(query);
+		const filteredBySeries = new Map();
 		for (const r of filtered) {
-			listEl.appendChild(createCard(r, r === releases[0]));
+			const series = getSeries(r.version);
+			if (!filteredBySeries.has(series)) filteredBySeries.set(series, []);
+			filteredBySeries.get(series).push(r);
+		}
+		for (const series of seriesOrder) {
+			const group = filteredBySeries.get(series);
+			if (!group || group.length === 0) continue;
+			if (series === latestSeries) {
+				for (const r of group) {
+					listEl.appendChild(createCard(r, r === releases[0]));
+				}
+			} else {
+				const details = document.createElement('details');
+				details.className = 'archive-group';
+				details.id = getArchiveId(series);
+				if (isFiltering) details.open = true;
+
+				const summary = document.createElement('summary');
+				const left = document.createElement('span');
+				left.className = 'archive-summary-left';
+
+				const chevron = document.createElement('span');
+				chevron.className = 'archive-chevron';
+				chevron.setAttribute('aria-hidden', 'true');
+				chevron.textContent = '▶';
+
+				const badge = document.createElement('span');
+				badge.className = 'version-tag';
+				badge.textContent = `${series} 系`;
+
+				const titleText = document.createElement('span');
+				titleText.textContent = `過去のアップデート履歴（${group.length} 件）`;
+
+				left.append(chevron, badge, titleText);
+
+				const right = document.createElement('span');
+				right.className = 'archive-summary-right';
+				const newestDate = group[0].date;
+				const oldestDate = group[group.length - 1].date;
+				const rangeText = oldestDate === newestDate ? newestDate : `${oldestDate} 〜 ${newestDate}`;
+				right.textContent = `${rangeText} / クリックで開閉`;
+
+				summary.append(left, right);
+
+				const cardsWrap = document.createElement('div');
+				cardsWrap.className = 'archive-cards';
+				for (const r of group) {
+					cardsWrap.appendChild(createCard(r, false));
+				}
+
+				details.append(summary, cardsWrap);
+				listEl.appendChild(details);
+			}
 		}
 		highlightHashTarget();
 	}
 
 	function highlightHashTarget() {
 		const hash = decodeURIComponent(window.location.hash.replace(/^#/, ''));
+		for (const group of listEl.querySelectorAll('details.archive-group')) {
+			group.classList.toggle('is-highlighted', Boolean(hash && group.id === hash));
+		}
+		let scrollTarget = null;
 		for (const card of listEl.querySelectorAll('.release-card')) {
-			card.classList.toggle('is-highlighted', Boolean(hash && card.id === hash));
+			const matched = Boolean(hash && card.id === hash);
+			card.classList.toggle('is-highlighted', matched);
+			if (matched) {
+				const parentArchive = card.closest('details.archive-group');
+				if (parentArchive && !parentArchive.open) {
+					parentArchive.open = true;
+					scrollTarget = card;
+				}
+			}
+		}
+		if (scrollTarget) {
+			requestAnimationFrame(() => scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 		}
 	}
 
