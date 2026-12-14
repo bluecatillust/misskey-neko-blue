@@ -6,7 +6,7 @@ Misskey version used by `neko.blue`.
 ## Base version
 
 - Upstream project: <https://github.com/misskey-dev/misskey>
-- Misskey version: `2026.12.0-neko.blue` (upstream `2026.12.0`)
+- Misskey version: `2026.12.0-neko.blue.1` (upstream `2026.12.0`)
 - Upstream commit: `94c43586fb2e84f3ff5561a4e0f8e6cda4beac5b`
 - License: GNU Affero General Public License v3.0 (`AGPL-3.0-only`)
 
@@ -60,7 +60,7 @@ and hashtag reset in `MkPostForm`, forced image compression/video conversion
 alongside `isSensitiveForced` and updated compression labels in `use-uploader.ts`
 (and matching unit-test mocks), and `@ffmpeg/core`/`@ffmpeg/ffmpeg` in
 `packages/frontend/package.json` and `pnpm-lock.yaml`.
-The application reports `2026.12.0-neko.blue`; the suffix identifies this
+The application reports `2026.12.0-neko.blue.1`; the suffix identifies this
 modified distribution rather than changing the upstream base release.
 
 ## Local modifications
@@ -1133,6 +1133,56 @@ forward/reverse `git apply --check`, TypeScript/Vue static checks, and
     `pnpm build`, `built/meta.json` (`2026.11.1-neko.blue.9`),
     `misskey.service` restart, and live `GET /fx/test` returning
     `<title>アニメエフェクト | neko.blue</title>`.
+
+- Add 19th limited-time seasonal media effect (`seasonal-limited`) with JST schedule guard (`2026.12.0-neko.blue.1`):
+  - Files: `package.json`, `locales/ja-JP.yml`,
+    `packages/i18n/src/autogen/locale.ts`,
+    `packages/misskey-js/src/autogen/types.ts`,
+    `packages/backend/src/core/DriveService.ts`,
+    `packages/backend/src/misc/media-effect.ts`,
+    `packages/backend/src/models/json-schema/drive-file.ts`,
+    `packages/backend/src/server/api/endpoints/drive/files/update.ts`,
+    `packages/backend/test/unit/core/DriveFileMediaEffect.ts`,
+    `packages/frontend/src/components/MkMediaEffectEditWindow.vue`,
+    `packages/frontend/src/pages/media-effects-preview.vue`,
+    `packages/frontend/src/utility/media-effect-renderer.ts`,
+    `packages/frontend/src/utility/media-effect.ts`,
+    `packages/frontend/test/unit/media-effect.test.ts`.
+  - Adds `'seasonal-limited'` as the 19th media effect kind backed by 15
+    JST-scheduled annual events (`new-year`, `setsubun`, `valentine`, `cat-day`,
+    `hinamatsuri`, `kodomo-no-hi`, `fresh-green`, `rainy-season`, `tanabata`,
+    `summer-beach`, `summer-festival`, `tsukimi`, `halloween`, `autumn-leaves`,
+    `christmas`) stored in `DriveFile.properties.mediaEffect` as
+    `{ kind: 'seasonal-limited', seasonalId, intensity }` with no DB migration.
+  - Enforces JST availability windows server-side in `DriveService.updateFile` /
+    `drive/files/update` (`SEASONAL_MEDIA_EFFECT_UNAVAILABLE`): new assignment
+    and switching to another `seasonalId` are allowed only during the event's
+    active JST dates, while intensity-only edits on files that already carry the
+    same `seasonalId` and removal/switching away remain allowed off-season.
+    Assigned files continue rendering their seasonal effect permanently unless
+    removed.
+  - Lazy-loads existing quarterly seasonal vector presets via
+    `loadSeasonalEffectPreset(seasonalId)` (omitting `raindrop` in
+    `rainy-season` and mini-fireworks in `summer-festival`) and renders
+    fullscreen 3-layer depth motifs sized to match the permanent 18 media
+    effects alongside dual radial ambient glow, twinkling 4-point sparkles /
+    bokeh orbs, and a festive opening burst.
+  - Updates `MkMediaEffectEditWindow.vue` to surface a highlighted active
+    limited-time chip with date range during event windows, a disabled upcoming
+    teaser off-season, a dedicated chip for files already carrying an expired
+    seasonal effect (disabling `添付すべてに一括適用` for expired seasonal
+    effects and warning before saving a change away), and updates
+    `/media-effects-preview` strictly to active-period-only preview.
+  - Bumps root `package.json` version to `2026.12.0-neko.blue.1`.
+  - Validation (`2026.12.0-neko.blue.1` patch SHA-256
+    `161be5e49e3ae6cd35342776d2b6e9ab0ee94f0ca3dc5dc6cfb14172bf55e39d`): PASS on
+    the VPS for `i18n verify/build`, `misskey-js build`, `backend/frontend
+    typecheck` (0 errors), changed-file ESLint (0 errors), backend
+    `DriveFileMediaEffect.ts` (14/14), frontend Vitest (30 files / 315 tests,
+    including `media-effect.test.ts` 11/11), full `pnpm build`, `built/meta.json`
+    (`2026.12.0-neko.blue.1`), `misskey.service` restart, and live `/api/meta`
+    returning `2026.12.0-neko.blue.1`. Local `node scripts/check-spdx.mjs`
+    (2,578 files) passed.
 
 ### Add login-only text Emoji Maker with Animated WebP, APNG, and GIF export (`2026.11.1-neko.blue.10`)
 

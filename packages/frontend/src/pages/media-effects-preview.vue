@@ -146,7 +146,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 					<div class="_panel" :class="$style.card">
 						<div :class="$style.cardTitle">
-							<span>エフェクト一覧（全18種）</span>
+							<span>エフェクト一覧（常設18種＋期間限定）</span>
 							<button
 								type="button"
 								class="_button"
@@ -178,6 +178,40 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 
 						<div :class="$style.effectList">
+							<button
+								v-if="showSeasonalSlot && seasonalState.active != null"
+								type="button"
+								class="_button"
+								:class="[$style.effectItem, $style.seasonalItem, { [$style.effectItemActive]: selectedKind === 'seasonal-limited' && selectedSeasonalId === seasonalState.active.id }]"
+								@click="selectSeasonal(seasonalState.active.id)"
+							>
+								<span :class="$style.effectItemLeft">
+									<span :class="$style.effectIcon">{{ seasonalState.active.icon }}</span>
+									<span :class="$style.effectText">
+										<span :class="$style.effectNameRow">
+											<span :class="$style.effectName">{{ seasonalState.active.label }}</span>
+											<span :class="$style.seasonalBadge">{{ i18n.ts._mediaEffect.seasonalLimitedBadge }} {{ formatSeasonalDateRange(seasonalState.active) }}</span>
+										</span>
+										<span :class="$style.effectDesc">{{ seasonalState.active.description }}</span>
+									</span>
+								</span>
+								<span :class="[$style.scopeTag, $style.scopeFull]">全体</span>
+							</button>
+							<button
+								v-else-if="showSeasonalSlot"
+								type="button"
+								class="_button"
+								:class="[$style.effectItem, $style.seasonalTeaserItem]"
+								disabled
+							>
+								<span :class="$style.effectItemLeft">
+									<span :class="$style.effectIcon">{{ seasonalState.next.icon }}</span>
+									<span :class="$style.effectText">
+										<span :class="$style.effectName">{{ i18n.ts._mediaEffect.seasonalOffSeasonTitle }}</span>
+										<span :class="$style.effectDesc">{{ i18n.ts._mediaEffect.seasonalOffSeasonNextPrefix }} {{ formatSeasonalDateRange(seasonalState.next) }} {{ seasonalState.next.icon }} {{ seasonalState.next.label }}</span>
+									</span>
+								</span>
+							</button>
 							<button
 								v-for="ef in filteredEffects"
 								:key="ef.id"
@@ -422,7 +456,7 @@ import {
 	MEDIA_EFFECT_CATEGORY_LABELS,
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_INTENSITY_LABELS,
-	MEDIA_EFFECT_LIST,
+	MEDIA_EFFECT_PERMANENT_LIST,
 	MEDIA_EFFECT_SPOTLIGHT_COLOR_LABELS,
 	MEDIA_EFFECT_SPOTLIGHT_COLOR_SWATCHES,
 	MEDIA_EFFECT_SPOTLIGHT_DYNAMIC_COLORS,
@@ -437,14 +471,18 @@ import {
 	MEDIA_EFFECT_TEXT_STYLE_LABELS,
 	formatMediaEffectSummary,
 	formatMediaEffectTooltip,
+	formatSeasonalDateRange,
 	getMediaEffectMeta,
+	getMediaEffectSeasonalMeta,
 	normalizeMediaEffect,
+	resolveSeasonalLimitedMediaEffectState,
 } from '@/utility/media-effect.js';
 import type {
 	MediaEffectCategory,
 	MediaEffectConfig,
 	MediaEffectIntensity,
 	MediaEffectKind,
+	MediaEffectSeasonalId,
 	MediaEffectSpotlightColor,
 	MediaEffectTextSize,
 	MediaEffectTextSpeed,
@@ -603,7 +641,9 @@ function sampleUrl(id: SampleTheme): string {
 }
 
 const fileInputEl = useTemplateRef('fileInputEl');
+const seasonalState = resolveSeasonalLimitedMediaEffectState();
 const selectedKind = ref<MediaEffectKind | null>('sparkle');
+const selectedSeasonalId = ref<MediaEffectSeasonalId | null>(seasonalState.active?.id ?? null);
 const intensity = ref<MediaEffectIntensity>('normal');
 const spotlightColor = ref<MediaEffectSpotlightColor>('pink');
 const flashText = ref<string>('かわいい 尊い すき');
@@ -619,6 +659,8 @@ const customVideoName = ref<string | null>(null);
 const dragOver = ref(false);
 const nsfwRevealed = ref(false);
 
+const showSeasonalSlot = computed(() => activeCategory.value === 'all' || activeCategory.value === 'neko');
+
 const gridKinds = ref<(MediaEffectKind | null)[]>([
 	'white-splash',
 	'pink-spotlight',
@@ -628,6 +670,14 @@ const gridKinds = ref<(MediaEffectKind | null)[]>([
 
 function buildEffectConfig(kind: MediaEffectKind | null): MediaEffectConfig | null {
 	if (kind == null) return null;
+	if (kind === 'seasonal-limited') {
+		if (selectedSeasonalId.value == null) return null;
+		return normalizeMediaEffect({
+			kind,
+			intensity: intensity.value,
+			seasonalId: selectedSeasonalId.value,
+		});
+	}
 	if (kind === 'pink-spotlight') {
 		return normalizeMediaEffect({
 			kind,
@@ -660,8 +710,8 @@ function applyFlashPreset(text: string, style: MediaEffectTextStyle) {
 
 const filteredEffects = computed(() => (
 	activeCategory.value === 'all'
-		? MEDIA_EFFECT_LIST
-		: MEDIA_EFFECT_LIST.filter((item) => item.category === activeCategory.value)
+		? MEDIA_EFFECT_PERMANENT_LIST
+		: MEDIA_EFFECT_PERMANENT_LIST.filter((item) => item.category === activeCategory.value)
 ));
 
 const mainImageUrl = computed(() => customImageUrl.value ?? sampleUrl(selectedSampleId.value));
@@ -669,10 +719,13 @@ const mainImageUrl = computed(() => customImageUrl.value ?? sampleUrl(selectedSa
 const currentStatusLabel = computed(() => {
 	if (currentEffect.value == null) return `${i18n.ts._mediaEffect.title}: ${i18n.ts._mediaEffect.none}`;
 	const meta = getMediaEffectMeta(currentEffect.value.kind);
+	const icon = currentEffect.value.kind === 'seasonal-limited' && currentEffect.value.seasonalId != null
+		? getMediaEffectSeasonalMeta(currentEffect.value.seasonalId).icon
+		: meta.icon;
 	const scopeText = meta.scope === 'fullscreen'
 		? i18n.ts._mediaEffect.scopeFullscreen
 		: i18n.ts._mediaEffect.scopeFrame;
-	return `${meta.icon} ${formatMediaEffectSummary(currentEffect.value)} / ${scopeText}`;
+	return `${icon} ${formatMediaEffectSummary(currentEffect.value)} / ${scopeText}`;
 });
 
 const gridItems = computed(() => {
@@ -686,6 +739,11 @@ const gridItems = computed(() => {
 
 function selectKind(kind: MediaEffectKind | null) {
 	selectedKind.value = kind;
+}
+
+function selectSeasonal(seasonalId: MediaEffectSeasonalId) {
+	selectedSeasonalId.value = seasonalId;
+	selectedKind.value = 'seasonal-limited';
 }
 
 function selectSample(id: SampleTheme) {
@@ -942,6 +1000,35 @@ onBeforeUnmount(() => {
 .effectItemActive {
 	border-color: var(--MI_THEME-accent);
 	background: var(--MI_THEME-accentedBg);
+}
+
+.seasonalItem {
+	border-color: rgba(245, 158, 11, 0.55);
+	background: linear-gradient(135deg, rgba(250, 204, 21, 0.14), rgba(244, 114, 182, 0.08));
+}
+
+.seasonalTeaserItem {
+	opacity: 0.62;
+	border-style: dashed;
+	cursor: not-allowed;
+}
+
+.effectNameRow {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.seasonalBadge {
+	font-size: 0.68em;
+	font-weight: 700;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: rgba(245, 158, 11, 0.22);
+	color: #f59e0b;
+	white-space: nowrap;
+	flex-shrink: 0;
 }
 
 .effectItemLeft {

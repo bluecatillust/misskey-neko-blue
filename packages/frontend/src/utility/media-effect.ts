@@ -24,6 +24,7 @@ export const MEDIA_EFFECT_KINDS = [
 	'white-splash',
 	'flash-text',
 	'neko-blue',
+	'seasonal-limited',
 ] as const;
 
 export type MediaEffectKind = typeof MEDIA_EFFECT_KINDS[number];
@@ -96,6 +97,61 @@ export const MEDIA_EFFECT_SPOTLIGHT_DYNAMIC_COLORS: readonly MediaEffectSpotligh
 	'random',
 ];
 
+export const MEDIA_EFFECT_SEASONAL_IDS = [
+	'new-year',
+	'setsubun',
+	'valentine',
+	'cat-day',
+	'hinamatsuri',
+	'kodomo-no-hi',
+	'fresh-green',
+	'rainy-season',
+	'tanabata',
+	'summer-beach',
+	'summer-festival',
+	'tsukimi',
+	'halloween',
+	'autumn-leaves',
+	'christmas',
+] as const;
+
+export type MediaEffectSeasonalId = typeof MEDIA_EFFECT_SEASONAL_IDS[number];
+
+export type MediaEffectSeasonalMeta = {
+	readonly id: MediaEffectSeasonalId;
+	readonly icon: string;
+	readonly label: string;
+	readonly description: string;
+	readonly startMonth: number;
+	readonly startDay: number;
+	readonly endMonth: number;
+	readonly endDay: number;
+	readonly glow: readonly [string, string];
+	readonly spark: readonly [string, string, string];
+};
+
+export const MEDIA_EFFECT_SEASONAL_LIST: readonly MediaEffectSeasonalMeta[] = [
+	{ id: 'new-year', icon: '🎍', label: 'お正月', description: '鏡餅・独楽・羽根・紅白梅・金箔・青い招き猫のお正月演出', startMonth: 1, startDay: 1, endMonth: 1, endDay: 8, glow: ['rgba(250, 204, 21, 0.22)', 'rgba(239, 68, 68, 0.14)'], spark: ['#fde047', '#f59e0b', '#fb7185'] },
+	{ id: 'setsubun', icon: '👹', label: '節分', description: '福豆・恵方巻・赤鬼／青鬼・柊の節分演出', startMonth: 2, startDay: 1, endMonth: 2, endDay: 3, glow: ['rgba(249, 115, 22, 0.2)', 'rgba(59, 130, 246, 0.14)'], spark: ['#fdba74', '#fb923c', '#60a5fa'] },
+	{ id: 'valentine', icon: '🍫', label: 'バレンタイン', description: 'チョコ・リボン・肉球チョコ・ハートの甘い演出', startMonth: 2, startDay: 7, endMonth: 2, endDay: 14, glow: ['rgba(244, 114, 182, 0.22)', 'rgba(251, 191, 36, 0.14)'], spark: ['#f472b6', '#fda4af', '#fde047'] },
+	{ id: 'cat-day', icon: '🐱', label: '猫の日', description: '猫シルエット・鈴・魚・毛糸玉・青い肉球の猫の日演出', startMonth: 2, startDay: 20, endMonth: 2, endDay: 22, glow: ['rgba(56, 189, 248, 0.24)', 'rgba(99, 102, 241, 0.14)'], spark: ['#38bdf8', '#7dd3fc', '#fde047'] },
+	{ id: 'hinamatsuri', icon: '🎎', label: 'ひな祭り', description: '桃の花・ひなあられ・菱餅・ぼんぼりのひな祭り演出', startMonth: 2, startDay: 25, endMonth: 3, endDay: 3, glow: ['rgba(244, 114, 182, 0.2)', 'rgba(134, 239, 172, 0.14)'], spark: ['#f9a8d4', '#fde047', '#86efac'] },
+	{ id: 'kodomo-no-hi', icon: '🎏', label: 'こどもの日', description: '鯉のぼり・兜・柏餅・菖蒲の爽やかな五月晴れ演出', startMonth: 4, startDay: 28, endMonth: 5, endDay: 5, glow: ['rgba(56, 189, 248, 0.2)', 'rgba(34, 197, 94, 0.15)'], spark: ['#38bdf8', '#4ade80', '#facc15'] },
+	{ id: 'fresh-green', icon: '🌿', label: '新緑', description: '若葉・クローバー・木漏れ日・白い花の新緑演出', startMonth: 5, startDay: 15, endMonth: 5, endDay: 25, glow: ['rgba(74, 222, 128, 0.22)', 'rgba(250, 204, 21, 0.14)'], spark: ['#86efac', '#4ade80', '#fef08a'] },
+	{ id: 'rainy-season', icon: '💠', label: 'あじさい', description: '青・紫・水色の紫陽花とてるてる坊主の梅雨演出', startMonth: 6, startDay: 10, endMonth: 6, endDay: 25, glow: ['rgba(96, 165, 250, 0.22)', 'rgba(192, 132, 252, 0.16)'], spark: ['#93c5fd', '#c4b5fd', '#7dd3fc'] },
+	{ id: 'tanabata', icon: '🎋', label: '七夕', description: '五色の短冊・笹の葉・天の川の星の七夕演出', startMonth: 7, startDay: 1, endMonth: 7, endDay: 7, glow: ['rgba(99, 102, 241, 0.22)', 'rgba(56, 189, 248, 0.16)'], spark: ['#fde047', '#7dd3fc', '#f472b6'] },
+	{ id: 'summer-beach', icon: '🏖️', label: 'サマービーチ', description: '貝殻・ヒトデ・浮き輪・スイカ・イルカ・泡の夏海演出', startMonth: 8, startDay: 1, endMonth: 8, endDay: 15, glow: ['rgba(14, 165, 233, 0.22)', 'rgba(251, 191, 36, 0.14)'], spark: ['#38bdf8', '#7dd3fc', '#fde047'] },
+	{ id: 'summer-festival', icon: '🏮', label: '夏祭り', description: '金魚・水ヨーヨー・うちわ・提灯・青い金魚の縁日演出', startMonth: 8, startDay: 16, endMonth: 8, endDay: 25, glow: ['rgba(249, 115, 22, 0.22)', 'rgba(239, 68, 68, 0.14)'], spark: ['#fbbf24', '#fb7185', '#38bdf8'] },
+	{ id: 'tsukimi', icon: '🌕', label: 'お月見', description: '満月・お月見団子・ススキ・月うさぎのお月見演出', startMonth: 9, startDay: 15, endMonth: 9, endDay: 30, glow: ['rgba(250, 204, 21, 0.24)', 'rgba(99, 102, 241, 0.14)'], spark: ['#fef08a', '#fbbf24', '#c7d2fe'] },
+	{ id: 'halloween', icon: '🎃', label: 'ハロウィン', description: 'かぼちゃ・おばけ・コウモリ・キャンディ・黒猫のハロウィン演出', startMonth: 10, startDay: 18, endMonth: 10, endDay: 31, glow: ['rgba(168, 85, 247, 0.24)', 'rgba(249, 115, 22, 0.18)'], spark: ['#fb923c', '#c084fc', '#fde047'] },
+	{ id: 'autumn-leaves', icon: '🍁', label: '紅葉', description: '赤・橙・黄のもみじ・イチョウが舞う秋の紅葉演出', startMonth: 11, startDay: 10, endMonth: 11, endDay: 25, glow: ['rgba(234, 88, 12, 0.22)', 'rgba(234, 179, 8, 0.16)'], spark: ['#fb923c', '#facc15', '#f87171'] },
+	{ id: 'christmas', icon: '🎄', label: 'クリスマス', description: 'オーナメント・柊・ベル・サンタ帽・星・雪結晶のクリスマス演出', startMonth: 12, startDay: 11, endMonth: 12, endDay: 25, glow: ['rgba(250, 204, 21, 0.22)', 'rgba(220, 38, 38, 0.16)'], spark: ['#fde047', '#f87171', '#4ade80'] },
+];
+
+const MEDIA_EFFECT_SEASONAL_MAP = new Map<MediaEffectSeasonalId, MediaEffectSeasonalMeta>(
+	MEDIA_EFFECT_SEASONAL_LIST.map((item) => [item.id, item]),
+);
+
 export const MEDIA_EFFECT_TEXT_MAX_LENGTH = 32;
 
 export const MEDIA_EFFECT_CATEGORIES = [
@@ -114,6 +170,7 @@ export type MediaEffectConfig = {
 	kind: MediaEffectKind;
 	intensity: MediaEffectIntensity;
 	spotlightColor?: MediaEffectSpotlightColor;
+	seasonalId?: MediaEffectSeasonalId;
 	text?: string;
 	textStyle?: MediaEffectTextStyle;
 	textSpeed?: MediaEffectTextSpeed;
@@ -255,7 +312,12 @@ export const MEDIA_EFFECT_LIST: readonly MediaEffectMeta[] = [
 	{ id: 'flash-text', category: 'comic', icon: '💬', scope: 'frame', label: 'フラッシュ文字', description: '指定した文字（最大5ワード）が4スタイルでランダム出現' },
 
 	{ id: 'neko-blue', category: 'neko', icon: '🐾', scope: 'fullscreen', label: 'neko.blue アクア肉球', description: '澄んだ青い光・水泡・光る肉球の独自演出' },
+	{ id: 'seasonal-limited', category: 'neko', icon: '🎁', scope: 'fullscreen', label: '期間限定', description: '季節イベントの開催期間中だけ設定できる特別演出' },
 ];
+
+export const MEDIA_EFFECT_PERMANENT_LIST: readonly MediaEffectMeta[] = MEDIA_EFFECT_LIST.filter(
+	(item) => item.id !== 'seasonal-limited',
+);
 
 const MEDIA_EFFECT_MAP = new Map<MediaEffectKind, MediaEffectMeta>(
 	MEDIA_EFFECT_LIST.map((item) => [item.id, item]),
@@ -267,6 +329,54 @@ const VALID_TEXT_STYLES = new Set<string>(MEDIA_EFFECT_TEXT_STYLES);
 const VALID_TEXT_SPEEDS = new Set<string>(MEDIA_EFFECT_TEXT_SPEEDS);
 const VALID_TEXT_SIZES = new Set<string>(MEDIA_EFFECT_TEXT_SIZES);
 const VALID_SPOTLIGHT_COLORS = new Set<string>(MEDIA_EFFECT_SPOTLIGHT_COLORS);
+const VALID_SEASONAL_IDS = new Set<string>(MEDIA_EFFECT_SEASONAL_IDS);
+
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+export function getJstMonthDay(now: Date = new Date()): { month: number; day: number } {
+	const jst = new Date(now.getTime() + JST_OFFSET_MS);
+	return {
+		month: jst.getUTCMonth() + 1,
+		day: jst.getUTCDate(),
+	};
+}
+
+function isSeasonalMetaActiveOn(meta: MediaEffectSeasonalMeta, month: number, day: number): boolean {
+	const key = month * 100 + day;
+	const start = meta.startMonth * 100 + meta.startDay;
+	const end = meta.endMonth * 100 + meta.endDay;
+	if (start <= end) {
+		return key >= start && key <= end;
+	}
+	return key >= start || key <= end;
+}
+
+export function getMediaEffectSeasonalMeta(id: MediaEffectSeasonalId): MediaEffectSeasonalMeta {
+	return MEDIA_EFFECT_SEASONAL_MAP.get(id)!;
+}
+
+export function formatSeasonalDateRange(meta: Pick<MediaEffectSeasonalMeta, 'startMonth' | 'startDay' | 'endMonth' | 'endDay'>): string {
+	return `${meta.startMonth}/${meta.startDay}〜${meta.endMonth}/${meta.endDay}`;
+}
+
+export function resolveSeasonalLimitedMediaEffectState(now: Date = new Date()): {
+	active: MediaEffectSeasonalMeta | null;
+	next: MediaEffectSeasonalMeta;
+} {
+	const { month, day } = getJstMonthDay(now);
+	for (const meta of MEDIA_EFFECT_SEASONAL_LIST) {
+		if (isSeasonalMetaActiveOn(meta, month, day)) {
+			return { active: meta, next: meta };
+		}
+	}
+	const key = month * 100 + day;
+	for (const meta of MEDIA_EFFECT_SEASONAL_LIST) {
+		if (meta.startMonth * 100 + meta.startDay > key) {
+			return { active: null, next: meta };
+		}
+	}
+	return { active: null, next: MEDIA_EFFECT_SEASONAL_LIST[0] };
+}
 
 export function sanitizeMediaEffectText(value: unknown): string | undefined {
 	if (typeof value !== 'string') return undefined;
@@ -323,6 +433,7 @@ export function normalizeMediaEffect(value: unknown): MediaEffectConfig | null {
 		kind?: unknown;
 		intensity?: unknown;
 		spotlightColor?: unknown;
+		seasonalId?: unknown;
 		text?: unknown;
 		textStyle?: unknown;
 		textSpeed?: unknown;
@@ -333,6 +444,17 @@ export function normalizeMediaEffect(value: unknown): MediaEffectConfig | null {
 	const intensity: MediaEffectIntensity = typeof raw.intensity === 'string' && VALID_INTENSITIES.has(raw.intensity)
 		? raw.intensity as MediaEffectIntensity
 		: 'normal';
+
+	if (kind === 'seasonal-limited') {
+		if (typeof raw.seasonalId !== 'string' || !VALID_SEASONAL_IDS.has(raw.seasonalId)) {
+			return null;
+		}
+		return {
+			kind,
+			intensity,
+			seasonalId: raw.seasonalId as MediaEffectSeasonalId,
+		};
+	}
 
 	if (kind === 'pink-spotlight') {
 		const spotlightColor: MediaEffectSpotlightColor =
@@ -392,6 +514,12 @@ export function formatMediaEffectSummary(effect: MediaEffectConfig | null | unde
 	if (effect == null) return 'なし';
 	const meta = MEDIA_EFFECT_MAP.get(effect.kind);
 	if (meta == null) return 'なし';
+	if (effect.kind === 'seasonal-limited' && effect.seasonalId != null) {
+		const seasonalMeta = MEDIA_EFFECT_SEASONAL_MAP.get(effect.seasonalId);
+		if (seasonalMeta != null) {
+			return `期間限定：${seasonalMeta.label}（${MEDIA_EFFECT_INTENSITY_LABELS[effect.intensity]}）`;
+		}
+	}
 	if (effect.kind === 'pink-spotlight') {
 		const colorLabel = MEDIA_EFFECT_SPOTLIGHT_COLOR_SUMMARY_LABELS[effect.spotlightColor ?? 'pink'];
 		return `${meta.label}（${MEDIA_EFFECT_INTENSITY_LABELS[effect.intensity]}・${colorLabel}）`;

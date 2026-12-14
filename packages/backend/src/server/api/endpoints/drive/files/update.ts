@@ -12,6 +12,7 @@ import { DriveService } from '@/core/DriveService.js';
 import {
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_KINDS,
+	MEDIA_EFFECT_SEASONAL_IDS,
 	MEDIA_EFFECT_SPOTLIGHT_COLORS,
 	MEDIA_EFFECT_TEXT_MAX_LENGTH,
 	MEDIA_EFFECT_TEXT_SIZES,
@@ -65,6 +66,12 @@ export const meta = {
 			code: 'UNSUPPORTED_MEDIA_EFFECT_FILE',
 			id: 'd7a4c6e8-4f2b-4c3e-9a1d-5b8e3f2a1c90',
 		},
+
+		seasonalMediaEffectUnavailable: {
+			message: 'This seasonal limited media effect is outside its availability period.',
+			code: 'SEASONAL_MEDIA_EFFECT_UNAVAILABLE',
+			id: 'b8c3f1d2-7a4e-4b90-8e21-9c5d6a1f3e04',
+		},
 	},
 	res: {
 		type: 'object',
@@ -88,6 +95,7 @@ export const paramDef = {
 				kind: { type: 'string', enum: MEDIA_EFFECT_KINDS },
 				intensity: { type: 'string', enum: MEDIA_EFFECT_INTENSITIES },
 				spotlightColor: { type: 'string', enum: MEDIA_EFFECT_SPOTLIGHT_COLORS },
+				seasonalId: { type: 'string', enum: MEDIA_EFFECT_SEASONAL_IDS },
 				text: { type: 'string', maxLength: MEDIA_EFFECT_TEXT_MAX_LENGTH },
 				textStyle: { type: 'string', enum: MEDIA_EFFECT_TEXT_STYLES },
 				textSpeed: { type: 'string', enum: MEDIA_EFFECT_TEXT_SPEEDS },
@@ -141,6 +149,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					throw new ApiError(meta.errors.restrictedByRole);
 				} else if (e instanceof DriveService.UnsupportedMediaEffectFileError) {
 					throw new ApiError(meta.errors.unsupportedMediaEffectFile);
+				} else if (e instanceof DriveService.SeasonalMediaEffectUnavailableError) {
+					throw new ApiError(meta.errors.seasonalMediaEffectUnavailable);
 				} else {
 					throw e;
 				}

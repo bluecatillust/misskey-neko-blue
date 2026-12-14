@@ -6,6 +6,7 @@
 import {
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_KINDS,
+	MEDIA_EFFECT_SEASONAL_IDS,
 	MEDIA_EFFECT_SPOTLIGHT_COLORS,
 	MEDIA_EFFECT_TEXT_MAX_LENGTH,
 	MEDIA_EFFECT_TEXT_SIZES,
@@ -98,6 +99,11 @@ export const packedDriveFileSchema = {
 							type: 'string',
 							optional: true, nullable: false,
 							enum: MEDIA_EFFECT_SPOTLIGHT_COLORS,
+						},
+						seasonalId: {
+							type: 'string',
+							optional: true, nullable: false,
+							enum: MEDIA_EFFECT_SEASONAL_IDS,
 						},
 						text: {
 							type: 'string',

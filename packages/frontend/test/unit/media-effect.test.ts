@@ -9,6 +9,9 @@ import {
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_KINDS,
 	MEDIA_EFFECT_LIST,
+	MEDIA_EFFECT_PERMANENT_LIST,
+	MEDIA_EFFECT_SEASONAL_IDS,
+	MEDIA_EFFECT_SEASONAL_LIST,
 	MEDIA_EFFECT_SPOTLIGHT_COLORS,
 	MEDIA_EFFECT_TEXT_SIZES,
 	MEDIA_EFFECT_TEXT_SPEEDS,
@@ -17,13 +20,16 @@ import {
 	clampMediaEffectSwipeOffset,
 	formatMediaEffectSummary,
 	formatMediaEffectTooltip,
+	formatSeasonalDateRange,
 	getDriveFileMediaEffect,
 	getMediaEffectMeta,
+	getMediaEffectSeasonalMeta,
 	isMediaEffectSupportedMime,
 	normalizeMediaEffect,
 	parseFlashTextWords,
 	resolveMediaEffectSwipeAxis,
 	resolveMediaEffectSwipeDelta,
+	resolveSeasonalLimitedMediaEffectState,
 	selectInitialMediaEffectFileIndex,
 } from '@/utility/media-effect.js';
 import {
@@ -59,6 +65,7 @@ function createMockContext(): CanvasRenderingContext2D {
 		clearRect: vi.fn(),
 		fillText: vi.fn(),
 		strokeText: vi.fn(),
+		drawImage: vi.fn(),
 		measureText: vi.fn((text: string) => ({ width: text.length * 16 })),
 		setTransform: vi.fn(),
 		setLineDash: vi.fn(),
@@ -66,9 +73,12 @@ function createMockContext(): CanvasRenderingContext2D {
 }
 
 describe('media-effect catalog and helpers', () => {
-	test('exposes all 18 effects across 5 categories with valid metadata', () => {
-		expect(MEDIA_EFFECT_KINDS).toHaveLength(18);
-		expect(MEDIA_EFFECT_LIST).toHaveLength(18);
+	test('exposes all 19 effects (18 permanent + 15 seasonal-limited events) across 5 categories with valid metadata', () => {
+		expect(MEDIA_EFFECT_KINDS).toHaveLength(19);
+		expect(MEDIA_EFFECT_LIST).toHaveLength(19);
+		expect(MEDIA_EFFECT_PERMANENT_LIST).toHaveLength(18);
+		expect(MEDIA_EFFECT_SEASONAL_IDS).toHaveLength(15);
+		expect(MEDIA_EFFECT_SEASONAL_LIST).toHaveLength(15);
 		expect(MEDIA_EFFECT_CATEGORIES).toHaveLength(5);
 
 		const categories = new Set(MEDIA_EFFECT_LIST.map((item) => item.category));
@@ -82,6 +92,34 @@ describe('media-effect catalog and helpers', () => {
 			expect(['frame', 'fullscreen']).toContain(meta.scope);
 			expect(meta.label.length).toBeGreaterThan(0);
 		}
+
+		for (const seasonalId of MEDIA_EFFECT_SEASONAL_IDS) {
+			const seasonalMeta = getMediaEffectSeasonalMeta(seasonalId);
+			expect(seasonalMeta.id).toBe(seasonalId);
+			expect(seasonalMeta.label.length).toBeGreaterThan(0);
+			expect(formatSeasonalDateRange(seasonalMeta)).toContain('〜');
+		}
+	});
+
+	test('resolves active and upcoming JST seasonal-limited media effects', () => {
+		// 2026-12-14 JST -> christmas active
+		const xmas = resolveSeasonalLimitedMediaEffectState(new Date('2026-12-14T12:00:00+09:00'));
+		expect(xmas.active?.id).toBe('christmas');
+		expect(formatSeasonalDateRange(xmas.active!)).toBe('12/11〜12/25');
+
+		// 2026-12-28 JST -> off-season, next is new-year (1/1〜1/8)
+		const yearEnd = resolveSeasonalLimitedMediaEffectState(new Date('2026-12-28T12:00:00+09:00'));
+		expect(yearEnd.active).toBeNull();
+		expect(yearEnd.next.id).toBe('new-year');
+		expect(formatSeasonalDateRange(yearEnd.next)).toBe('1/1〜1/8');
+
+		// 2027-01-03 JST -> new-year active
+		const newYear = resolveSeasonalLimitedMediaEffectState(new Date('2027-01-03T00:05:00+09:00'));
+		expect(newYear.active?.id).toBe('new-year');
+
+		// 2026-02-22 JST -> cat-day active
+		const catDay = resolveSeasonalLimitedMediaEffectState(new Date('2026-02-22T23:59:00+09:00'));
+		expect(catDay.active?.id).toBe('cat-day');
 	});
 
 	test('enforces local owner and image/video MIME restrictions', () => {
@@ -171,6 +209,19 @@ describe('media-effect catalog and helpers', () => {
 		expect(parseFlashTextWords('かわいい、尊い　すき,最高 推し 余分', 'pop')).toEqual(['かわいい', '尊い', 'すき', '最高', '推し']);
 		expect(parseFlashTextWords('', 'horror')).toEqual(['みて…', 'ここにいる']);
 
+		const seasonal = getDriveFileMediaEffect({
+			type: 'image/webp',
+			properties: { mediaEffect: { kind: 'seasonal-limited', seasonalId: 'christmas', intensity: 'normal' } },
+		});
+		expect(seasonal).toEqual({
+			kind: 'seasonal-limited',
+			seasonalId: 'christmas',
+			intensity: 'normal',
+		});
+		expect(formatMediaEffectSummary(seasonal)).toBe('期間限定：クリスマス（標準）');
+		expect(normalizeMediaEffect({ kind: 'seasonal-limited', intensity: 'normal' })).toBeNull();
+		expect(normalizeMediaEffect({ kind: 'seasonal-limited', seasonalId: 'spring-sakura', intensity: 'normal' })).toBeNull();
+
 		expect(getDriveFileMediaEffect({
 			type: 'audio/mpeg',
 			properties: { mediaEffect: { kind: 'sparkle', intensity: 'normal' } },
@@ -251,7 +302,7 @@ describe('seasonal-effect-controller pause ref-counting', () => {
 });
 
 describe('MediaEffectCanvasRenderer lifecycle', () => {
-	test('renders all 18 effects across timeline/lightbox/modal modes and all 3 intensities without throwing', () => {
+	test('renders all 19 effects across timeline/lightbox/modal modes and all 3 intensities without throwing', () => {
 		for (const mode of ['timeline', 'lightbox', 'modal'] as const) {
 			for (const kind of MEDIA_EFFECT_KINDS) {
 				for (const intensity of MEDIA_EFFECT_INTENSITIES) {
@@ -270,12 +321,21 @@ describe('MediaEffectCanvasRenderer lifecycle', () => {
 						mode,
 						effect: kind === 'flash-text'
 							? { kind, intensity, text: 'テスト 確認 ★', textStyle: 'pop', textSpeed: 'normal', textSize: 'normal' }
-							: { kind, intensity },
+							: kind === 'seasonal-limited'
+								? { kind, intensity, seasonalId: 'christmas' }
+								: { kind, intensity },
 					});
 					renderer.setActive(true);
 					renderer.triggerBurst();
 					renderer.updateAndDraw(0.033);
 					renderer.updateAndDraw(0.033);
+					if (kind === 'seasonal-limited') {
+						for (const seasonalId of ['new-year', 'rainy-season', 'summer-festival', 'halloween'] as const) {
+							renderer.setEffect({ kind, intensity, seasonalId });
+							renderer.triggerBurst();
+							renderer.updateAndDraw(0.05);
+						}
+					}
 					if (kind === 'pink-spotlight') {
 						for (const spotlightColor of MEDIA_EFFECT_SPOTLIGHT_COLORS) {
 							renderer.setEffect({ kind, intensity, spotlightColor });

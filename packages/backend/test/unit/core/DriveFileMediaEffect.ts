@@ -8,12 +8,15 @@ import {
 	MEDIA_EFFECT_FEDERATION_LABEL,
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_KINDS,
+	MEDIA_EFFECT_SEASONAL_IDS,
 	MEDIA_EFFECT_SPOTLIGHT_COLORS,
 	buildMediaEffectFederationNotice,
 	buildMediaEffectViewerUrl,
+	getActiveSeasonalMediaEffectId,
 	hasMediaEffectFile,
 	hasPublicMediaEffectFile,
 	isMediaEffectSupportedMime,
+	isSeasonalMediaEffectAllowedToSave,
 	mergeDriveFilePropertiesWithMediaEffect,
 	normalizeDriveFileMediaEffect,
 } from '@/misc/media-effect.js';
@@ -40,7 +43,7 @@ describe('media-effect backend helpers', () => {
 	});
 
 	test('normalizes valid effects and rejects unknown kinds', () => {
-		expect(MEDIA_EFFECT_KINDS).toHaveLength(18);
+		expect(MEDIA_EFFECT_KINDS).toHaveLength(19);
 		for (const kind of MEDIA_EFFECT_KINDS) {
 			for (const intensity of MEDIA_EFFECT_INTENSITIES) {
 				if (kind === 'flash-text') {
@@ -57,11 +60,20 @@ describe('media-effect backend helpers', () => {
 						intensity,
 						spotlightColor: 'pink',
 					});
+				} else if (kind === 'seasonal-limited') {
+					expect(normalizeDriveFileMediaEffect({ kind, intensity })).toBeNull();
+					expect(normalizeDriveFileMediaEffect({ kind, intensity, seasonalId: 'christmas' })).toEqual({
+						kind,
+						intensity,
+						seasonalId: 'christmas',
+					});
 				} else {
 					expect(normalizeDriveFileMediaEffect({ kind, intensity })).toEqual({ kind, intensity });
 				}
 			}
-			const fallback = normalizeDriveFileMediaEffect({ kind, intensity: 'unknown' });
+			const fallback = kind === 'seasonal-limited'
+				? normalizeDriveFileMediaEffect({ kind, intensity: 'unknown', seasonalId: 'new-year' })
+				: normalizeDriveFileMediaEffect({ kind, intensity: 'unknown' });
 			expect(fallback?.kind).toBe(kind);
 			expect(fallback?.intensity).toBe('normal');
 		}
@@ -102,11 +114,19 @@ describe('media-effect backend helpers', () => {
 			intensity: 'vivid',
 			spotlightColor: 'pink',
 		});
-		// Non-flash-text / non-spotlight strips extra properties
+		// Seasonal limited requires a valid seasonalId
+		expect(MEDIA_EFFECT_SEASONAL_IDS).toHaveLength(15);
+		expect(normalizeDriveFileMediaEffect({
+			kind: 'seasonal-limited',
+			intensity: 'normal',
+			seasonalId: 'invalid-season',
+		})).toBeNull();
+		// Non-flash-text / non-spotlight / non-seasonal strips extra properties
 		expect(normalizeDriveFileMediaEffect({
 			kind: 'white-splash',
 			intensity: 'normal',
 			spotlightColor: 'cyan',
+			seasonalId: 'christmas',
 			text: 'ignored',
 			textStyle: 'horror',
 		})).toEqual({
@@ -115,6 +135,52 @@ describe('media-effect backend helpers', () => {
 		});
 		expect(normalizeDriveFileMediaEffect({ kind: 'invalid', intensity: 'normal' })).toBeNull();
 		expect(normalizeDriveFileMediaEffect(null)).toBeNull();
+	});
+
+	test('resolves active seasonal-limited schedule in JST and validates save rules', () => {
+		// JST boundaries around Christmas (12/11-12/25) and New Year (1/1-1/8)
+		expect(getActiveSeasonalMediaEffectId(new Date('2026-12-10T14:59:59Z'))).toBeNull(); // 12/10 23:59 JST
+		expect(getActiveSeasonalMediaEffectId(new Date('2026-12-10T15:00:00Z'))).toBe('christmas'); // 12/11 00:00 JST
+		expect(getActiveSeasonalMediaEffectId(new Date('2026-12-25T14:59:59Z'))).toBe('christmas'); // 12/25 23:59 JST
+		expect(getActiveSeasonalMediaEffectId(new Date('2026-12-25T15:00:00Z'))).toBeNull(); // 12/26 00:00 JST
+		expect(getActiveSeasonalMediaEffectId(new Date('2026-12-31T15:00:00Z'))).toBe('new-year'); // 1/1 00:00 JST
+		expect(getActiveSeasonalMediaEffectId(new Date('2027-01-08T14:59:59Z'))).toBe('new-year'); // 1/8 23:59 JST
+		expect(getActiveSeasonalMediaEffectId(new Date('2027-01-08T15:00:00Z'))).toBeNull(); // 1/9 00:00 JST
+		expect(getActiveSeasonalMediaEffectId(new Date('2026-02-22T03:00:00Z'))).toBe('cat-day');
+		expect(getActiveSeasonalMediaEffectId(new Date('2026-03-01T03:00:00Z'))).toBe('hinamatsuri');
+		expect(getActiveSeasonalMediaEffectId(new Date('2026-10-31T03:00:00Z'))).toBe('halloween');
+
+		const christmasNow = new Date('2026-12-14T12:00:00Z');
+		const offSeasonNow = new Date('2026-12-28T12:00:00Z');
+
+		// New assignment allowed only during active period
+		expect(isSeasonalMediaEffectAllowedToSave(
+			{ kind: 'seasonal-limited', intensity: 'normal', seasonalId: 'christmas' },
+			null,
+			christmasNow,
+		)).toBe(true);
+		expect(isSeasonalMediaEffectAllowedToSave(
+			{ kind: 'seasonal-limited', intensity: 'normal', seasonalId: 'christmas' },
+			null,
+			offSeasonNow,
+		)).toBe(false);
+		expect(isSeasonalMediaEffectAllowedToSave(
+			{ kind: 'seasonal-limited', intensity: 'normal', seasonalId: 'new-year' },
+			null,
+			christmasNow,
+		)).toBe(false);
+
+		// Existing seasonal file can adjust intensity even off-season, but cannot switch to another expired season
+		expect(isSeasonalMediaEffectAllowedToSave(
+			{ kind: 'seasonal-limited', intensity: 'vivid', seasonalId: 'christmas' },
+			{ kind: 'seasonal-limited', intensity: 'normal', seasonalId: 'christmas' },
+			offSeasonNow,
+		)).toBe(true);
+		expect(isSeasonalMediaEffectAllowedToSave(
+			{ kind: 'seasonal-limited', intensity: 'normal', seasonalId: 'halloween' },
+			{ kind: 'seasonal-limited', intensity: 'normal', seasonalId: 'christmas' },
+			offSeasonNow,
+		)).toBe(false);
 	});
 
 	test('merges and clears mediaEffect while preserving existing drive file properties', () => {
@@ -287,6 +353,52 @@ describe('DriveService.updateFile mediaEffect handling', () => {
 				height: 600,
 			},
 		});
+	});
+
+	test('enforces JST availability window for seasonal-limited effects in DriveService.updateFile', async () => {
+		vi.useFakeTimers();
+		try {
+			// Active Christmas window (2026-12-14 JST)
+			vi.setSystemTime(new Date('2026-12-14T12:00:00Z'));
+			const plainFile = makeDriveFile();
+			await service.updateFile(plainFile, {
+				mediaEffect: { kind: 'seasonal-limited', intensity: 'normal', seasonalId: 'christmas' },
+			}, localOwner);
+			expect(driveFilesRepository.update).toHaveBeenLastCalledWith('file-1', {
+				properties: {
+					width: 800,
+					height: 600,
+					mediaEffect: { kind: 'seasonal-limited', intensity: 'normal', seasonalId: 'christmas' },
+				},
+			});
+
+			// Off-season (2026-12-28 JST): new assignment rejected
+			vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+			await expect(service.updateFile(plainFile, {
+				mediaEffect: { kind: 'seasonal-limited', intensity: 'normal', seasonalId: 'christmas' },
+			}, localOwner)).rejects.toThrow(DriveService.SeasonalMediaEffectUnavailableError);
+
+			// Off-season: intensity-only update on already-assigned file succeeds
+			const christmasFile = makeDriveFile({
+				properties: {
+					width: 800,
+					height: 600,
+					mediaEffect: { kind: 'seasonal-limited', intensity: 'normal', seasonalId: 'christmas' },
+				},
+			});
+			await service.updateFile(christmasFile, {
+				mediaEffect: { kind: 'seasonal-limited', intensity: 'vivid', seasonalId: 'christmas' },
+			}, localOwner);
+			expect(driveFilesRepository.update).toHaveBeenLastCalledWith('file-1', {
+				properties: {
+					width: 800,
+					height: 600,
+					mediaEffect: { kind: 'seasonal-limited', intensity: 'vivid', seasonalId: 'christmas' },
+				},
+			});
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	test('rejects mediaEffect on remote files and non-image/video files', async () => {

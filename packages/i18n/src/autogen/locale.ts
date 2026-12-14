@@ -13875,7 +13875,7 @@ export interface Locale extends ILocale {
          */
         "previewPageTitle": string;
         /**
-         * 投稿時の画像・動画に設定できる全18種のエフェクトを、タイムライン表示と拡大表示で事前に試せます。手持ちの画像・動画もブラウザ内だけで確認できます（サーバーへは送信されません）。
+         * 投稿時の画像・動画に設定できる常設18種と期間限定のエフェクトを、タイムライン表示と拡大表示で事前に試せます。手持ちの画像・動画もブラウザ内だけで確認できます（サーバーへは送信されません）。
          */
         "previewPageDescription": string;
         /**
@@ -13938,6 +13938,30 @@ export interface Locale extends ILocale {
          * 次のメディア
          */
         "nextMedia": string;
+        /**
+         * 期間限定
+         */
+        "seasonalLimitedBadge": string;
+        /**
+         * 期間限定エフェクト（現在は期間外）
+         */
+        "seasonalOffSeasonTitle": string;
+        /**
+         * 次回予定:
+         */
+        "seasonalOffSeasonNextPrefix": string;
+        /**
+         * 現在設定中（受付終了）
+         */
+        "seasonalExpiredCurrent": string;
+        /**
+         * この期間限定エフェクトは受付期間外です。解除または別エフェクトに変更して保存すると、翌年の開催期間まで再設定できません。
+         */
+        "seasonalExpiredWarn": string;
+        /**
+         * 設定した投稿は、期間終了後も解除しない限りそのまま表示されます。
+         */
+        "seasonalPersistNote": string;
     };
     "_emojiMaker": {
         /**

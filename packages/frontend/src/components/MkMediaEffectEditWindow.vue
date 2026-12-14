@@ -170,6 +170,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<div :class="$style.notes">
 				<div>{{ i18n.ts._mediaEffect.federationNote }}</div>
+				<div v-if="draftKind === 'seasonal-limited'">
+					{{ i18n.ts._mediaEffect.seasonalPersistNote }}
+				</div>
+				<div v-if="showExpiredSeasonalWarning" :class="$style.warnText">
+					{{ i18n.ts._mediaEffect.seasonalExpiredWarn }}
+				</div>
 				<div v-if="prefer.s.disableShowingAnimatedImages" :class="$style.warnText">
 					{{ i18n.ts._mediaEffect.animatedImagesDisabledNote }}
 				</div>
@@ -206,11 +212,58 @@ SPDX-License-Identifier: AGPL-3.0-only
 					type="button"
 					class="_button"
 					:class="[$style.effectChip, { [$style.effectChipActive]: draftKind === null }]"
-					@click="draftKind = null"
+					@click="selectPermanent(null)"
 				>
 					<span :class="$style.chipIcon"><i class="ti ti-ban"></i></span>
 					<span :class="$style.chipText">
 						<span :class="$style.chipName">{{ i18n.ts._mediaEffect.none }}</span>
+					</span>
+				</button>
+				<button
+					v-if="showSeasonalSlot && initialExpiredSeasonal != null"
+					type="button"
+					class="_button"
+					:class="[$style.effectChip, $style.seasonalExpiredChip, { [$style.effectChipActive]: draftKind === 'seasonal-limited' && draftSeasonalId === initialExpiredSeasonal.id }]"
+					:title="initialExpiredSeasonal.description"
+					@click="selectSeasonal(initialExpiredSeasonal.id)"
+				>
+					<span :class="$style.chipIcon">{{ initialExpiredSeasonal.icon }}</span>
+					<span :class="$style.chipText">
+						<span :class="$style.chipNameRow">
+							<span :class="$style.chipName">{{ initialExpiredSeasonal.label }}</span>
+							<span :class="$style.seasonalExpiredBadge">{{ i18n.ts._mediaEffect.seasonalExpiredCurrent }}</span>
+						</span>
+						<span :class="$style.chipDesc">{{ initialExpiredSeasonal.description }}</span>
+					</span>
+				</button>
+				<button
+					v-if="showSeasonalSlot && seasonalState.active != null"
+					type="button"
+					class="_button"
+					:class="[$style.effectChip, $style.seasonalChip, { [$style.effectChipActive]: draftKind === 'seasonal-limited' && draftSeasonalId === seasonalState.active.id }]"
+					:title="seasonalState.active.description"
+					@click="selectSeasonal(seasonalState.active.id)"
+				>
+					<span :class="$style.chipIcon">{{ seasonalState.active.icon }}</span>
+					<span :class="$style.chipText">
+						<span :class="$style.chipNameRow">
+							<span :class="$style.chipName">{{ seasonalState.active.label }}</span>
+							<span :class="$style.seasonalBadge">{{ i18n.ts._mediaEffect.seasonalLimitedBadge }} {{ formatSeasonalDateRange(seasonalState.active) }}</span>
+						</span>
+						<span :class="$style.chipDesc">{{ seasonalState.active.description }}</span>
+					</span>
+				</button>
+				<button
+					v-else-if="showSeasonalSlot"
+					type="button"
+					class="_button"
+					:class="[$style.effectChip, $style.seasonalTeaserChip]"
+					disabled
+				>
+					<span :class="$style.chipIcon">{{ seasonalState.next.icon }}</span>
+					<span :class="$style.chipText">
+						<span :class="$style.chipName">{{ i18n.ts._mediaEffect.seasonalOffSeasonTitle }}</span>
+						<span :class="$style.chipDesc">{{ i18n.ts._mediaEffect.seasonalOffSeasonNextPrefix }} {{ formatSeasonalDateRange(seasonalState.next) }} {{ seasonalState.next.icon }} {{ seasonalState.next.label }}</span>
 					</span>
 				</button>
 				<button
@@ -220,7 +273,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					class="_button"
 					:class="[$style.effectChip, { [$style.effectChipActive]: draftKind === ef.id }]"
 					:title="ef.description"
-					@click="draftKind = ef.id"
+					@click="selectPermanent(ef.id)"
 				>
 					<span :class="$style.chipIcon">{{ ef.icon }}</span>
 					<span :class="$style.chipText">
@@ -236,11 +289,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.footer">
 			<MkButton rounded @click="dialog?.close()">{{ i18n.ts.cancel }}</MkButton>
 			<div :class="$style.footerRight">
-				<MkButton v-if="allowApplyAll" rounded @click="submit(true)">
+				<MkButton v-if="canApplyAll" rounded @click="submit(true)">
 					<i class="ti ti-sparkles"></i> {{ i18n.ts._mediaEffect.applyAllAttached }}
 				</MkButton>
 				<MkButton primary gradate rounded @click="submit(false)">
-					<i class="ti ti-check"></i> {{ allowApplyAll ? i18n.ts._mediaEffect.applyThisOnly : i18n.ts.save }}
+					<i class="ti ti-check"></i> {{ canApplyAll ? i18n.ts._mediaEffect.applyThisOnly : i18n.ts.save }}
 				</MkButton>
 			</div>
 		</div>
@@ -262,7 +315,7 @@ import {
 	MEDIA_EFFECT_CATEGORY_LABELS,
 	MEDIA_EFFECT_INTENSITIES,
 	MEDIA_EFFECT_INTENSITY_LABELS,
-	MEDIA_EFFECT_LIST,
+	MEDIA_EFFECT_PERMANENT_LIST,
 	MEDIA_EFFECT_SPOTLIGHT_COLOR_LABELS,
 	MEDIA_EFFECT_SPOTLIGHT_COLOR_SWATCHES,
 	MEDIA_EFFECT_SPOTLIGHT_DYNAMIC_COLORS,
@@ -276,14 +329,18 @@ import {
 	MEDIA_EFFECT_TEXT_STYLE_ICONS,
 	MEDIA_EFFECT_TEXT_STYLE_LABELS,
 	formatMediaEffectSummary,
+	formatSeasonalDateRange,
 	getMediaEffectMeta,
+	getMediaEffectSeasonalMeta,
 	normalizeMediaEffect,
+	resolveSeasonalLimitedMediaEffectState,
 } from '@/utility/media-effect.js';
 import type {
 	MediaEffectCategory,
 	MediaEffectConfig,
 	MediaEffectIntensity,
 	MediaEffectKind,
+	MediaEffectSeasonalId,
 	MediaEffectSpotlightColor,
 	MediaEffectTextSize,
 	MediaEffectTextSpeed,
@@ -312,17 +369,46 @@ const emit = defineEmits<{
 const dialog = useTemplateRef('dialog');
 
 const initial = normalizeMediaEffect(props.default);
+const seasonalState = resolveSeasonalLimitedMediaEffectState();
+const initialExpiredSeasonal = (
+	initial?.kind === 'seasonal-limited' &&
+	initial.seasonalId != null &&
+	seasonalState.active?.id !== initial.seasonalId
+)
+	? getMediaEffectSeasonalMeta(initial.seasonalId)
+	: null;
+
 const draftKind = ref<MediaEffectKind | null>(initial?.kind ?? null);
 const draftIntensity = ref<MediaEffectIntensity>(initial?.intensity ?? 'normal');
 const draftSpotlightColor = ref<MediaEffectSpotlightColor>(initial?.spotlightColor ?? 'pink');
+const draftSeasonalId = ref<MediaEffectSeasonalId | null>(initial?.kind === 'seasonal-limited' ? (initial.seasonalId ?? null) : null);
 const draftText = ref<string>(initial?.text ?? '');
 const draftTextStyle = ref<MediaEffectTextStyle>(initial?.textStyle ?? 'pop');
 const draftTextSpeed = ref<MediaEffectTextSpeed>(initial?.textSpeed ?? 'normal');
 const draftTextSize = ref<MediaEffectTextSize>(initial?.textSize ?? 'normal');
 const activeCategory = ref<'all' | MediaEffectCategory>('all');
 
+const showSeasonalSlot = computed(() => activeCategory.value === 'all' || activeCategory.value === 'neko');
+
+const showExpiredSeasonalWarning = computed(() => (
+	initialExpiredSeasonal != null &&
+	!(draftKind.value === 'seasonal-limited' && draftSeasonalId.value === initialExpiredSeasonal.id)
+));
+
+const canApplyAll = computed(() => (
+	props.allowApplyAll &&
+	!(draftKind.value === 'seasonal-limited' && draftSeasonalId.value !== seasonalState.active?.id)
+));
+
 const draftEffect = computed<MediaEffectConfig | null>(() => {
 	if (draftKind.value == null) return null;
+	if (draftKind.value === 'seasonal-limited') {
+		return normalizeMediaEffect({
+			kind: draftKind.value,
+			intensity: draftIntensity.value,
+			seasonalId: draftSeasonalId.value,
+		});
+	}
 	if (draftKind.value === 'pink-spotlight') {
 		return normalizeMediaEffect({
 			kind: draftKind.value,
@@ -346,6 +432,15 @@ const draftEffect = computed<MediaEffectConfig | null>(() => {
 	};
 });
 
+function selectPermanent(kind: MediaEffectKind | null) {
+	draftKind.value = kind;
+}
+
+function selectSeasonal(seasonalId: MediaEffectSeasonalId) {
+	draftKind.value = 'seasonal-limited';
+	draftSeasonalId.value = seasonalId;
+}
+
 function applyFlashPreset(text: string, style: MediaEffectTextStyle) {
 	draftText.value = text;
 	draftTextStyle.value = style;
@@ -359,8 +454,8 @@ const draftSummary = computed(() => formatMediaEffectSummary(draftEffect.value))
 
 const filteredEffects = computed(() => (
 	activeCategory.value === 'all'
-		? MEDIA_EFFECT_LIST
-		: MEDIA_EFFECT_LIST.filter((item) => item.category === activeCategory.value)
+		? MEDIA_EFFECT_PERMANENT_LIST
+		: MEDIA_EFFECT_PERMANENT_LIST.filter((item) => item.category === activeCategory.value)
 ));
 
 const resolvedPreviewType = computed<'image' | 'video'>(() => {
@@ -386,7 +481,7 @@ const resolvedPreviewUrl = computed<string | null>(() => {
 function submit(applyAll: boolean) {
 	emit('done', {
 		effect: draftEffect.value,
-		applyAll,
+		applyAll: applyAll && canApplyAll.value,
 	});
 	dialog.value?.close();
 }
@@ -700,6 +795,51 @@ function submit(applyAll: boolean) {
 .effectChipActive {
 	border-color: var(--MI_THEME-accent);
 	background: var(--MI_THEME-accentedBg);
+}
+
+.seasonalChip {
+	border-color: rgba(245, 158, 11, 0.55);
+	background: linear-gradient(135deg, rgba(250, 204, 21, 0.14), rgba(244, 114, 182, 0.08));
+}
+
+.seasonalExpiredChip {
+	border-color: var(--MI_THEME-warn);
+	border-style: dashed;
+}
+
+.seasonalTeaserChip {
+	opacity: 0.62;
+	border-style: dashed;
+	cursor: not-allowed;
+}
+
+.chipNameRow {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.seasonalBadge {
+	font-size: 0.68em;
+	font-weight: 700;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: rgba(245, 158, 11, 0.22);
+	color: #f59e0b;
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+.seasonalExpiredBadge {
+	font-size: 0.68em;
+	font-weight: 700;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: rgba(239, 68, 68, 0.18);
+	color: var(--MI_THEME-warn);
+	white-space: nowrap;
+	flex-shrink: 0;
 }
 
 .chipIcon {

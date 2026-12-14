@@ -3,16 +3,20 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { parseFlashTextWords } from './media-effect.js';
+import { getMediaEffectSeasonalMeta, parseFlashTextWords } from './media-effect.js';
+import { pickWeightedSeasonalMotif } from './seasonal-canvas-effect.js';
+import { loadSeasonalEffectPreset } from './seasonal-effect-loader.js';
 import type {
 	MediaEffectConfig,
 	MediaEffectIntensity,
 	MediaEffectKind,
+	MediaEffectSeasonalId,
 	MediaEffectSpotlightColor,
 	MediaEffectTextSize,
 	MediaEffectTextSpeed,
 	MediaEffectTextStyle,
 } from './media-effect.js';
+import type { SeasonalMotifSpec } from './seasonal-canvas-effect.js';
 
 export type MediaEffectRenderMode = 'timeline' | 'lightbox' | 'modal';
 
@@ -133,6 +137,111 @@ type SpotlightPalette = {
 	readonly sparkCore: RgbTuple;
 	readonly isWhite?: boolean;
 };
+
+type LoadedSeasonalMediaAsset = {
+	readonly motifs: readonly SeasonalMotifSpec[];
+	readonly sprites: Map<string, HTMLCanvasElement>;
+};
+
+type SeasonalMediaMotifParticle = {
+	motif: SeasonalMotifSpec;
+	layer: number;
+	depth: number;
+	x: number;
+	y: number;
+	size: number;
+	alpha: number;
+	vx: number;
+	vy: number;
+	swayAmp: number;
+	swayFreq: number;
+	swayPhase: number;
+	angle: number;
+	spin: number;
+	twinklePhase: number;
+	twinkleSpeed: number;
+};
+
+type SeasonalMediaSparkle = {
+	x: number;
+	y: number;
+	vx: number;
+	vy: number;
+	r: number;
+	phase: number;
+	spd: number;
+	color: string;
+	bokeh: boolean;
+};
+
+type SeasonalMediaBurstItem = {
+	isSpark: boolean;
+	sparkColor: string;
+	motif: SeasonalMotifSpec | null;
+	x: number;
+	y: number;
+	vx: number;
+	vy: number;
+	size: number;
+	rot: number;
+	vrot: number;
+	age: number;
+	life: number;
+};
+
+const SEASONAL_MEDIA_SPRITE_SIZE = 128;
+const seasonalMediaAssetCache = new Map<MediaEffectSeasonalId, LoadedSeasonalMediaAsset>();
+const seasonalMediaAssetPending = new Map<MediaEffectSeasonalId, Promise<LoadedSeasonalMediaAsset>>();
+
+function bakeSeasonalMediaSprites(motifs: readonly SeasonalMotifSpec[]): Map<string, HTMLCanvasElement> {
+	const map = new Map<string, HTMLCanvasElement>();
+	if (typeof window === 'undefined' || window.document == null) return map;
+	for (const motif of motifs) {
+		const spriteCanvas = window.document.createElement('canvas');
+		spriteCanvas.width = SEASONAL_MEDIA_SPRITE_SIZE;
+		spriteCanvas.height = SEASONAL_MEDIA_SPRITE_SIZE;
+		const spriteCtx = spriteCanvas.getContext('2d');
+		if (spriteCtx == null) continue;
+		spriteCtx.save();
+		spriteCtx.translate(SEASONAL_MEDIA_SPRITE_SIZE / 2, SEASONAL_MEDIA_SPRITE_SIZE / 2);
+		spriteCtx.shadowColor = 'rgba(255, 255, 255, 0.35)';
+		spriteCtx.shadowBlur = 4;
+		motif.draw(spriteCtx, false);
+		spriteCtx.restore();
+		map.set(motif.id, spriteCanvas);
+	}
+	return map;
+}
+
+function requestSeasonalMediaAsset(
+	seasonalId: MediaEffectSeasonalId,
+	onLoaded: (asset: LoadedSeasonalMediaAsset) => void,
+): LoadedSeasonalMediaAsset | null {
+	const cached = seasonalMediaAssetCache.get(seasonalId);
+	if (cached != null) return cached;
+
+	let pending = seasonalMediaAssetPending.get(seasonalId);
+	if (pending == null) {
+		pending = loadSeasonalEffectPreset(seasonalId).then((preset) => {
+			const motifs = seasonalId === 'rainy-season'
+				? preset.motifs.filter((m) => m.id !== 'raindrop')
+				: preset.motifs;
+			const asset: LoadedSeasonalMediaAsset = {
+				motifs,
+				sprites: bakeSeasonalMediaSprites(motifs),
+			};
+			seasonalMediaAssetCache.set(seasonalId, asset);
+			seasonalMediaAssetPending.delete(seasonalId);
+			return asset;
+		}).catch((err) => {
+			seasonalMediaAssetPending.delete(seasonalId);
+			throw err;
+		});
+		seasonalMediaAssetPending.set(seasonalId, pending);
+	}
+	void pending.then(onLoaded).catch(() => {});
+	return null;
+}
 
 type SpotlightFixedColor = Exclude<MediaEffectSpotlightColor, 'live' | 'random'>;
 
@@ -712,6 +821,9 @@ export class MediaEffectCanvasRenderer {
 	private spotRandomPrevIdx = Math.floor(Math.random() * SPOTLIGHT_CYCLE_COLORS.length);
 	private spotRandomCurrIdx = (this.spotRandomPrevIdx + 1 + Math.floor(Math.random() * (SPOTLIGHT_CYCLE_COLORS.length - 1))) % SPOTLIGHT_CYCLE_COLORS.length;
 	private spotRandomTimer = 0;
+	private seasonalMotifs: SeasonalMediaMotifParticle[] = [];
+	private seasonalSparkles: SeasonalMediaSparkle[] = [];
+	private seasonalBurst: SeasonalMediaBurstItem[] = [];
 	private flashWords: FlashWordItem[] = [];
 	private cooldown = 0;
 	private disposed = false;
@@ -756,7 +868,7 @@ export class MediaEffectCanvasRenderer {
 		const prev = this.effect;
 		const majorSame =
 			(prev == null && effect == null) ||
-			(prev != null && effect != null && prev.kind === effect.kind && prev.intensity === effect.intensity);
+			(prev != null && effect != null && prev.kind === effect.kind && prev.intensity === effect.intensity && prev.seasonalId === effect.seasonalId);
 		const flashOptChanged =
 			prev != null &&
 			effect != null &&
@@ -906,6 +1018,8 @@ export class MediaEffectCanvasRenderer {
 		} else if (kind === 'flash-text') {
 			this.spawnFlashWord(true);
 			this.spawnFlashWord(true);
+		} else if (kind === 'seasonal-limited' && this.effect.seasonalId != null) {
+			this.spawnSeasonalLimitedBurst(this.effect.seasonalId, ic);
 		}
 	}
 
@@ -927,6 +1041,9 @@ export class MediaEffectCanvasRenderer {
 		this.splashes = [];
 		this.spotBeams = [];
 		this.spotCircles = [];
+		this.seasonalMotifs = [];
+		this.seasonalSparkles = [];
+		this.seasonalBurst = [];
 		this.flashWords = [];
 		this.cooldown = 0.2;
 
@@ -1285,6 +1402,134 @@ export class MediaEffectCanvasRenderer {
 				this.spawnFlashWord(false);
 				break;
 			}
+			case 'seasonal-limited': {
+				const seasonalId = this.effect.seasonalId;
+				if (seasonalId == null) break;
+				const evMeta = getMediaEffectSeasonalMeta(seasonalId);
+				const sparkBase = this.mode === 'lightbox' ? 22 : 10;
+				const sparkN = Math.max(4, Math.round(sparkBase * areaScale * ic.countMul));
+				for (let i = 0; i < sparkN; i++) {
+					this.seasonalSparkles.push({
+						x: Math.random() * this.w,
+						y: Math.random() * this.h,
+						vx: (Math.random() - 0.5) * 14,
+						vy: -(8 + Math.random() * 18),
+						r: (4.5 + Math.random() * (this.mode === 'lightbox' ? 9.5 : 6.2)) * ic.sizeMul,
+						phase: Math.random() * Math.PI * 2,
+						spd: 2.2 + Math.random() * 2.8,
+						color: evMeta.spark[i % evMeta.spark.length],
+						bokeh: i % 3 === 0,
+					});
+				}
+				const asset = requestSeasonalMediaAsset(seasonalId, (loaded) => {
+					if (this.disposed || this.effect?.kind !== 'seasonal-limited' || this.effect.seasonalId !== seasonalId) return;
+					this.seedSeasonalLimitedMotifs(loaded, INTENSITY_TUNING[this.effect.intensity]);
+				});
+				if (asset != null) {
+					this.seedSeasonalLimitedMotifs(asset, ic);
+				}
+				break;
+			}
+		}
+	}
+
+	private seedSeasonalLimitedMotifs(asset: LoadedSeasonalMediaAsset, ic: IntensityTuning): void {
+		this.seasonalMotifs = [];
+		if (asset.motifs.length === 0) return;
+		const areaScale = this.mode === 'lightbox'
+			? Math.max(0.85, Math.min(2.0, (this.w * this.h) / (760 * 480)))
+			: Math.max(0.55, Math.min(1.15, (this.w * this.h) / (400 * 260)));
+		const baseN = this.mode === 'lightbox' ? 28 : 13;
+		const n = Math.max(6, Math.round(baseN * areaScale * ic.countMul));
+
+		for (let i = 0; i < n; i++) {
+			const motif = pickWeightedSeasonalMotif(asset.motifs);
+			const layer = i % 6 === 0 ? 2 : (i % 2 === 0 ? 1 : 0);
+			const depth = layer === 2 ? (0.85 + Math.random() * 0.15) : layer === 1 ? (0.5 + Math.random() * 0.3) : (0.25 + Math.random() * 0.25);
+			const sizeBase = this.mode === 'lightbox'
+				? (layer === 2 ? (64 + Math.random() * 20) : layer === 1 ? (46 + Math.random() * 18) : (32 + Math.random() * 14))
+				: (layer === 2 ? (46 + Math.random() * 14) : layer === 1 ? (34 + Math.random() * 14) : (24 + Math.random() * 10));
+			const size = sizeBase * motif.sizeScale * ic.sizeMul;
+			const alpha = Math.min(0.96, (layer === 2 ? 0.86 : layer === 1 ? 0.94 : 0.72) * ic.alphaMul);
+			let vy = (24 + depth * 42) * (0.85 + Math.random() * 0.35);
+			let vx = 0;
+			let swayAmp = 14 + depth * 22;
+			let swayFreq = 0.65 + Math.random() * 0.85;
+			let angle = Math.random() * Math.PI * 2;
+			let spin = (Math.random() > 0.5 ? 1 : -1) * (0.35 + Math.random() * 0.8) * motif.spinScale;
+
+			if (motif.motion === 'flutter') {
+				vy *= 0.82;
+				swayAmp *= 1.5;
+				swayFreq *= 1.15;
+				spin *= 1.2;
+			} else if (motif.motion === 'rise') {
+				vy = -(20 + depth * 32) * (0.85 + Math.random() * 0.35);
+				swayAmp *= 0.9;
+				spin *= 0.5;
+			} else if (motif.motion === 'breeze') {
+				vx = 36 + depth * 48;
+				vy = (5 + depth * 12) * (Math.random() > 0.5 ? 1 : -0.45);
+				swayAmp = 10 + depth * 14;
+				angle = (Math.random() - 0.5) * 0.25;
+				spin = (Math.random() > 0.5 ? 1 : -1) * 0.14 * motif.spinScale;
+			} else if (motif.motion === 'shoot') {
+				vx = 130 + depth * 90;
+				vy = 58 + depth * 42;
+				swayAmp = 0;
+				angle = 0;
+				spin = 0;
+			}
+
+			this.seasonalMotifs.push({
+				motif,
+				layer,
+				depth,
+				x: Math.random() * (this.w + 60) - 30,
+				y: Math.random() * (this.h + 60) - 30,
+				size,
+				alpha,
+				vx,
+				vy,
+				swayAmp,
+				swayFreq,
+				swayPhase: Math.random() * Math.PI * 2,
+				angle,
+				spin,
+				twinklePhase: Math.random() * Math.PI * 2,
+				twinkleSpeed: 2.2 + Math.random() * 2.2,
+			});
+		}
+		this.seasonalMotifs.sort((a, b) => a.depth - b.depth);
+	}
+
+	private spawnSeasonalLimitedBurst(seasonalId: MediaEffectSeasonalId, ic: IntensityTuning): void {
+		const evMeta = getMediaEffectSeasonalMeta(seasonalId);
+		const asset = seasonalMediaAssetCache.get(seasonalId) ?? null;
+		const n = Math.round(24 * ic.countMul);
+		this.seasonalBurst = [];
+		const motifs = asset != null && asset.motifs.length > 0 ? asset.motifs : null;
+		for (let i = 0; i < n; i++) {
+			const isSpark = motifs == null || i % 3 === 0;
+			const motif = motifs != null ? pickWeightedSeasonalMotif(motifs) : null;
+			const a = Math.random() * Math.PI * 2;
+			const spd = (130 + Math.random() * 260) * ic.speedMul;
+			this.seasonalBurst.push({
+				isSpark,
+				sparkColor: evMeta.spark[i % evMeta.spark.length],
+				motif,
+				x: this.w * 0.5 + (Math.random() - 0.5) * this.w * 0.24,
+				y: this.h * 0.5 + (Math.random() - 0.5) * this.h * 0.2,
+				vx: Math.cos(a) * spd,
+				vy: Math.sin(a) * spd - 36,
+				size: isSpark || motif == null
+					? (8 + Math.random() * 10) * ic.sizeMul
+					: (42 + Math.random() * 30) * motif.sizeScale * ic.sizeMul,
+				rot: Math.random() * Math.PI * 2,
+				vrot: (Math.random() - 0.5) * 4.0,
+				age: 0,
+				life: 1.3 + Math.random() * 0.75,
+			});
 		}
 	}
 
@@ -1570,6 +1815,7 @@ export class MediaEffectCanvasRenderer {
 			case 'pink-spotlight': this.drawPinkSpotlight(ctx, w, h, dt, ic); break;
 			case 'flash-text': this.drawFlashText(ctx, w, h, dt, ic); break;
 			case 'neko-blue': this.drawNekoBlue(ctx, w, h, dt, ic); break;
+			case 'seasonal-limited': this.drawSeasonalLimited(ctx, w, h, dt, ic); break;
 		}
 
 		this.drawBurstOverlay(ctx, dt, ic, this.effect.kind);
@@ -2610,6 +2856,153 @@ export class MediaEffectCanvasRenderer {
 				ctx.shadowBlur = 0;
 				ctx.fillStyle = 'rgba(220, 38, 38, 0.45)';
 				ctx.fillRect(-item.fontSize * 1.4, (Math.sin(item.seed) * 0.3) * item.fontSize, item.fontSize * 2.8, 1.5);
+			}
+			ctx.restore();
+		}
+	}
+
+	private drawSeasonalLimited(ctx: CanvasRenderingContext2D, w: number, h: number, dt: number, ic: IntensityTuning): void {
+		const seasonalId = this.effect?.seasonalId;
+		if (seasonalId == null) return;
+		const evMeta = getMediaEffectSeasonalMeta(seasonalId);
+
+		// 1. Soft seasonal ambient glow
+		ctx.save();
+		const gTop = ctx.createRadialGradient(w * 0.84, h * 0.14, 8, w * 0.84, h * 0.14, Math.max(w, h) * 0.65);
+		gTop.addColorStop(0, evMeta.glow[0]);
+		gTop.addColorStop(1, 'rgba(0, 0, 0, 0)');
+		ctx.globalAlpha = Math.min(1, ic.alphaMul);
+		ctx.fillStyle = gTop;
+		ctx.fillRect(0, 0, w, h);
+
+		const gBot = ctx.createRadialGradient(w * 0.16, h * 0.88, 8, w * 0.16, h * 0.88, Math.max(w, h) * 0.55);
+		gBot.addColorStop(0, evMeta.glow[1]);
+		gBot.addColorStop(1, 'rgba(0, 0, 0, 0)');
+		ctx.fillStyle = gBot;
+		ctx.fillRect(0, 0, w, h);
+		ctx.restore();
+
+		// 2. Twinkling seasonal sparkles & bokeh
+		for (const s of this.seasonalSparkles) {
+			s.x += (s.vx + Math.sin(this.t * 1.1 + s.phase) * 8) * dt * ic.speedMul;
+			s.y += s.vy * dt * ic.speedMul;
+			if (s.y < -16) {
+				s.y = h + 16;
+				s.x = Math.random() * w;
+			}
+			if (s.x < -16) s.x = w + 16;
+			if (s.x > w + 16) s.x = -16;
+
+			const tw = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(this.t * s.spd + s.phase));
+			ctx.save();
+			if (s.bokeh) {
+				ctx.globalAlpha = Math.min(0.55, tw * 0.36 * ic.alphaMul);
+				const rg = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.r * 1.8);
+				rg.addColorStop(0, '#ffffff');
+				rg.addColorStop(0.45, s.color);
+				rg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+				ctx.fillStyle = rg;
+				ctx.beginPath();
+				ctx.arc(s.x, s.y, s.r * 1.8, 0, Math.PI * 2);
+				ctx.fill();
+			} else {
+				ctx.globalAlpha = Math.min(0.95, tw * 0.85 * ic.alphaMul);
+				drawSparkleDual(ctx, s.x, s.y, s.r * (0.75 + 0.35 * tw), s.color, s.color);
+			}
+			ctx.restore();
+		}
+
+		// 3. Large, crisp 3-layer seasonal motifs
+		const asset = seasonalMediaAssetCache.get(seasonalId);
+		const sprites = asset?.sprites ?? null;
+		const speedScale = 1.2 * ic.speedMul;
+
+		for (const p of this.seasonalMotifs) {
+			const m = p.motif;
+			if (m.motion === 'breeze') {
+				const bob = Math.sin(this.t * p.swayFreq * 1.4 + p.swayPhase) * p.swayAmp;
+				p.x += p.vx * dt * speedScale;
+				p.y += (p.vy + bob) * dt * speedScale;
+				p.angle = Math.sin(this.t * p.swayFreq + p.swayPhase) * 0.16;
+			} else if (m.motion === 'shoot') {
+				p.x += p.vx * dt * speedScale;
+				p.y += p.vy * dt * speedScale;
+			} else {
+				const sway = Math.cos(this.t * p.swayFreq + p.swayPhase) * p.swayAmp;
+				p.x += sway * dt * speedScale;
+				p.y += p.vy * dt * speedScale;
+				p.angle += p.spin * dt * speedScale;
+			}
+
+			const margin = p.size * 0.75 + 22;
+			if (m.motion === 'rise') {
+				if (p.y < -margin) {
+					p.y = h + margin;
+					p.x = Math.random() * (w + 60) - 30;
+				}
+			} else if (m.motion === 'breeze' || m.motion === 'shoot') {
+				if (p.x > w + margin || p.y > h + margin || p.y < -margin) {
+					p.x = -margin;
+					p.y = m.motion === 'shoot' ? Math.random() * h * 0.55 : Math.random() * h;
+				}
+			} else if (p.y > h + margin) {
+				p.y = -margin;
+				p.x = Math.random() * (w + 60) - 30;
+			}
+
+			if (m.motion !== 'breeze' && m.motion !== 'shoot') {
+				if (p.x > w + margin) p.x = -margin;
+				else if (p.x < -margin) p.x = w + margin;
+			}
+
+			let alpha = p.alpha;
+			let pulse = 1;
+			if (m.twinkle) {
+				const wave = 0.5 + 0.5 * Math.sin(this.t * p.twinkleSpeed + p.twinklePhase);
+				alpha *= 0.8 + 0.3 * wave;
+				pulse = 0.94 + 0.14 * wave;
+			}
+
+			const sprite = sprites?.get(m.id);
+			if (sprite == null) continue;
+			const drawSize = p.size * pulse;
+			ctx.save();
+			ctx.globalAlpha = Math.max(0.15, Math.min(0.98, alpha));
+			ctx.translate(p.x, p.y);
+			ctx.rotate(p.angle);
+			ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+			ctx.restore();
+		}
+
+		// 4. Festive opening burst
+		for (let i = this.seasonalBurst.length - 1; i >= 0; i--) {
+			const b = this.seasonalBurst[i];
+			b.age += dt;
+			if (b.age >= b.life) {
+				this.seasonalBurst.splice(i, 1);
+				continue;
+			}
+			const prog = b.age / b.life;
+			b.x += b.vx * dt;
+			b.y += b.vy * dt;
+			b.vx *= Math.pow(0.28, dt);
+			b.vy = b.vy * Math.pow(0.32, dt) + 55 * dt;
+			b.rot += b.vrot * dt;
+
+			const alpha = prog < 0.14 ? prog / 0.14 : 1 - (prog - 0.14) / 0.86;
+			const sc = 0.72 + 0.4 * Math.sin(Math.min(1, prog * 2) * Math.PI * 0.5);
+			ctx.save();
+			ctx.globalAlpha = Math.max(0, Math.min(0.98, alpha));
+			if (b.isSpark || b.motif == null) {
+				drawSparkleDual(ctx, b.x, b.y, b.size * sc, b.sparkColor, b.sparkColor);
+			} else {
+				const sprite = sprites?.get(b.motif.id);
+				if (sprite != null) {
+					const drawSize = b.size * sc;
+					ctx.translate(b.x, b.y);
+					ctx.rotate(b.rot);
+					ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+				}
 			}
 			ctx.restore();
 		}

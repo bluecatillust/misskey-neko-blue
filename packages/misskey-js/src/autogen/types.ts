@@ -4885,11 +4885,13 @@ export type components = {
                 avgColor?: string;
                 mediaEffect?: {
                     /** @enum {string} */
-                    kind: 'sparkle' | 'magic-aura' | 'hologram' | 'pink-spotlight' | 'fireworks' | 'confetti' | 'heart-shower' | 'sakura-storm' | 'crystal-snow' | 'rain-ripples' | 'ember-flame' | 'shooting-stars' | 'speed-lines' | 'cyber-neon' | 'lightning' | 'white-splash' | 'flash-text' | 'neko-blue';
+                    kind: 'sparkle' | 'magic-aura' | 'hologram' | 'pink-spotlight' | 'fireworks' | 'confetti' | 'heart-shower' | 'sakura-storm' | 'crystal-snow' | 'rain-ripples' | 'ember-flame' | 'shooting-stars' | 'speed-lines' | 'cyber-neon' | 'lightning' | 'white-splash' | 'flash-text' | 'neko-blue' | 'seasonal-limited';
                     /** @enum {string} */
                     intensity: 'subtle' | 'normal' | 'vivid';
                     /** @enum {string} */
                     spotlightColor?: 'pink' | 'red' | 'orange' | 'yellow' | 'lime' | 'green' | 'cyan' | 'blue' | 'purple' | 'white' | 'live' | 'random';
+                    /** @enum {string} */
+                    seasonalId?: 'new-year' | 'setsubun' | 'valentine' | 'cat-day' | 'hinamatsuri' | 'kodomo-no-hi' | 'fresh-green' | 'rainy-season' | 'tanabata' | 'summer-beach' | 'summer-festival' | 'tsukimi' | 'halloween' | 'autumn-leaves' | 'christmas';
                     text?: string;
                     /** @enum {string} */
                     textStyle?: 'pop' | 'comic' | 'neon' | 'horror';
@@ -20391,11 +20393,13 @@ export interface operations {
                     comment?: string | null;
                     mediaEffect?: {
                         /** @enum {string} */
-                        kind: 'sparkle' | 'magic-aura' | 'hologram' | 'pink-spotlight' | 'fireworks' | 'confetti' | 'heart-shower' | 'sakura-storm' | 'crystal-snow' | 'rain-ripples' | 'ember-flame' | 'shooting-stars' | 'speed-lines' | 'cyber-neon' | 'lightning' | 'white-splash' | 'flash-text' | 'neko-blue';
+                        kind: 'sparkle' | 'magic-aura' | 'hologram' | 'pink-spotlight' | 'fireworks' | 'confetti' | 'heart-shower' | 'sakura-storm' | 'crystal-snow' | 'rain-ripples' | 'ember-flame' | 'shooting-stars' | 'speed-lines' | 'cyber-neon' | 'lightning' | 'white-splash' | 'flash-text' | 'neko-blue' | 'seasonal-limited';
                         /** @enum {string} */
                         intensity: 'subtle' | 'normal' | 'vivid';
                         /** @enum {string} */
                         spotlightColor?: 'pink' | 'red' | 'orange' | 'yellow' | 'lime' | 'green' | 'cyan' | 'blue' | 'purple' | 'white' | 'live' | 'random';
+                        /** @enum {string} */
+                        seasonalId?: 'new-year' | 'setsubun' | 'valentine' | 'cat-day' | 'hinamatsuri' | 'kodomo-no-hi' | 'fresh-green' | 'rainy-season' | 'tanabata' | 'summer-beach' | 'summer-festival' | 'tsukimi' | 'halloween' | 'autumn-leaves' | 'christmas';
                         text?: string;
                         /** @enum {string} */
                         textStyle?: 'pop' | 'comic' | 'neon' | 'horror';

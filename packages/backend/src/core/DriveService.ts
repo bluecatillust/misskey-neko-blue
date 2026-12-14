@@ -46,6 +46,7 @@ import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import {
 	isMediaEffectSupportedMime,
+	isSeasonalMediaEffectAllowedToSave,
 	mergeDriveFilePropertiesWithMediaEffect,
 	normalizeDriveFileMediaEffect,
 } from '@/misc/media-effect.js';
@@ -106,6 +107,7 @@ export class DriveService {
 	public static InvalidFileNameError = class extends Error {};
 	public static CannotUnmarkSensitiveError = class extends Error {};
 	public static UnsupportedMediaEffectFileError = class extends Error {};
+	public static SeasonalMediaEffectUnavailableError = class extends Error {};
 	private registerLogger: Logger;
 	private downloaderLogger: Logger;
 	private deleteLogger: Logger;
@@ -788,6 +790,12 @@ export class DriveService {
 			const normalizedEffect = mediaEffect === null ? null : normalizeDriveFileMediaEffect(mediaEffect);
 			if (mediaEffect !== null && normalizedEffect == null) {
 				throw new DriveService.UnsupportedMediaEffectFileError();
+			}
+			if (normalizedEffect != null) {
+				const currentEffect = normalizeDriveFileMediaEffect(file.properties?.mediaEffect);
+				if (!isSeasonalMediaEffectAllowedToSave(normalizedEffect, currentEffect)) {
+					throw new DriveService.SeasonalMediaEffectUnavailableError();
+				}
 			}
 			updateValues.properties = mergeDriveFilePropertiesWithMediaEffect(
 				updateValues.properties ?? file.properties,
