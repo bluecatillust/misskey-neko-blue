@@ -111,7 +111,7 @@ describe('SigninApiService inactive login protection flow', () => {
 	test('requires email OTP after password match for inactive verified user', async () => {
 		inactiveLoginProtectionService.evaluateUserStatus.mockResolvedValueOnce({
 			enabled: true,
-			inactivityDays: 90,
+			inactivityDays: 30,
 			state: 'inactive',
 			exemptReason: null,
 			effectiveLastActiveDate: new Date('2026-01-01T00:00:00.000Z'),
@@ -141,7 +141,7 @@ describe('SigninApiService inactive login protection flow', () => {
 	test('blocks inactive user without verified email', async () => {
 		inactiveLoginProtectionService.evaluateUserStatus.mockResolvedValueOnce({
 			enabled: true,
-			inactivityDays: 90,
+			inactivityDays: 30,
 			state: 'inactive',
 			exemptReason: null,
 			effectiveLastActiveDate: new Date('2026-01-01T00:00:00.000Z'),
@@ -174,7 +174,7 @@ describe('SigninApiService inactive login protection flow', () => {
 	test('allows bypassed inactive user to sign in and consumes bypass', async () => {
 		inactiveLoginProtectionService.evaluateUserStatus.mockResolvedValueOnce({
 			enabled: true,
-			inactivityDays: 90,
+			inactivityDays: 30,
 			state: 'bypassed',
 			exemptReason: null,
 			effectiveLastActiveDate: new Date('2026-01-01T00:00:00.000Z'),

@@ -17,6 +17,7 @@ import {
 	resolveEffectiveLastActiveDate,
 	verifyInactiveOtpHash,
 } from '@/core/InactiveLoginProtectionService.js';
+import { resolveInactiveLoginProtectionConfig } from '@/config.js';
 import type { Config } from '@/config.js';
 import type {
 	AccessTokensRepository,
@@ -94,12 +95,25 @@ describe('InactiveLoginProtectionService helpers', () => {
 		})?.toISOString()).toBe(created.toISOString());
 	});
 
-	test('checks 90-day inactivity boundary accurately', () => {
-		const now = new Date('2026-11-29T00:00:00.000Z').getTime();
+	test('defaults inactivityDays to 30 and validates bounds', () => {
+		expect(resolveInactiveLoginProtectionConfig(undefined)).toEqual({
+			enabled: false,
+			inactivityDays: 30,
+			revokeNativeTokens: true,
+			revokeUnusedAccessTokens: true,
+			otpTtlMinutes: 10,
+			adminBypassHours: 24,
+		});
+		expect(resolveInactiveLoginProtectionConfig({ enabled: true, inactivityDays: 60 }).inactivityDays).toBe(60);
+		expect(() => resolveInactiveLoginProtectionConfig({ inactivityDays: 0 })).toThrow();
+	});
+
+	test('checks 30-day inactivity boundary accurately', () => {
+		const now = new Date('2026-12-19T00:00:00.000Z').getTime();
 		const dayMs = 24 * 60 * 60 * 1000;
-		expect(isInactiveAt(new Date(now - 90 * dayMs + 1000), 90, now)).toBe(false);
-		expect(isInactiveAt(new Date(now - 90 * dayMs - 1000), 90, now)).toBe(true);
-		expect(isInactiveAt(null, 90, now)).toBe(false);
+		expect(isInactiveAt(new Date(now - 30 * dayMs + 1000), 30, now)).toBe(false);
+		expect(isInactiveAt(new Date(now - 30 * dayMs - 1000), 30, now)).toBe(true);
+		expect(isInactiveAt(null, 30, now)).toBe(false);
 	});
 
 	test('normalizes OTP input and verifies hashes safely', () => {
@@ -173,7 +187,7 @@ describe('InactiveLoginProtectionService', () => {
 			host: 'neko.blue',
 			inactiveLoginProtection: {
 				enabled: true,
-				inactivityDays: 90,
+				inactivityDays: 30,
 				revokeNativeTokens: true,
 				revokeUnusedAccessTokens: true,
 				otpTtlMinutes: 10,
@@ -415,7 +429,7 @@ describe('InactiveLoginProtectionService', () => {
 			oldToken: '0123456789abcdef',
 		}));
 
-		// Batch cleanup removes only 90d+ unused access tokens and avoids re-revoking already-revoked native token
+		// Batch cleanup removes only 30d+ unused access tokens and avoids re-revoking already-revoked native token
 		const activeUser = {
 			id: 'recent-user',
 			host: null,
@@ -432,7 +446,7 @@ describe('InactiveLoginProtectionService', () => {
 			isSuspended: false,
 			isDeleted: false,
 			isBot: false,
-			lastActiveDate: new Date(nowMs - 130 * dayMs),
+			lastActiveDate: new Date(nowMs - 45 * dayMs),
 			token: 'aaaaaaaaaaaaaaaa',
 		} as unknown as MiUser;
 
@@ -443,7 +457,7 @@ describe('InactiveLoginProtectionService', () => {
 		accessTokensRepository.find
 			.mockResolvedValueOnce([
 				{ id: 'recent-tok', lastUsedAt: new Date(nowMs - 2 * dayMs) },
-				{ id: 'old-tok', lastUsedAt: new Date(nowMs - 100 * dayMs) },
+				{ id: 'old-tok', lastUsedAt: new Date(nowMs - 40 * dayMs) },
 			])
 			.mockResolvedValueOnce([]);
 		usersRepository.findOneBy.mockResolvedValueOnce(freshInactiveUser);

@@ -120,14 +120,7 @@ type Source = {
 	deactivateAntennaThreshold?: number;
 	pidFile: string;
 
-	inactiveLoginProtection?: {
-		enabled?: boolean;
-		inactivityDays?: number;
-		revokeNativeTokens?: boolean;
-		revokeUnusedAccessTokens?: boolean;
-		otpTtlMinutes?: number;
-		adminBypassHours?: number;
-	};
+	inactiveLoginProtection?: InactiveLoginProtectionConfigSource;
 
 	logging?: {
 		format?: LogFormat;
@@ -242,6 +235,8 @@ export type Config = {
 	pidFile: string;
 	inactiveLoginProtection: InactiveLoginProtectionConfig;
 };
+
+export type InactiveLoginProtectionConfigSource = Partial<InactiveLoginProtectionConfig>;
 
 export type InactiveLoginProtectionConfig = {
 	enabled: boolean;
@@ -381,11 +376,11 @@ export function loadConfig(): Config {
 	};
 }
 
-function resolveInactiveLoginProtectionConfig(
-	source: Source['inactiveLoginProtection'],
+export function resolveInactiveLoginProtectionConfig(
+	source: InactiveLoginProtectionConfigSource | undefined,
 ): InactiveLoginProtectionConfig {
 	const enabled = source?.enabled === true;
-	const inactivityDays = validatePositiveInteger('inactiveLoginProtection.inactivityDays', source?.inactivityDays, 90, 1, 3650);
+	const inactivityDays = validatePositiveInteger('inactiveLoginProtection.inactivityDays', source?.inactivityDays, 30, 1, 3650);
 	const otpTtlMinutes = validatePositiveInteger('inactiveLoginProtection.otpTtlMinutes', source?.otpTtlMinutes, 10, 1, 60);
 	const adminBypassHours = validatePositiveInteger('inactiveLoginProtection.adminBypassHours', source?.adminBypassHours, 24, 1, 168);
 

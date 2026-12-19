@@ -446,7 +446,7 @@ proxyBypassHosts:
 # stale tokens are automatically revoked.
 # inactiveLoginProtection:
 #   enabled: false
-#   inactivityDays: 90
+#   inactivityDays: 30
 #   revokeNativeTokens: true
 #   revokeUnusedAccessTokens: true
 #   otpTtlMinutes: 10

@@ -659,7 +659,8 @@ hijacking protection for long-inactive local accounts:
   authentication refreshes `lastActiveDate` in the background at most once per
   hour so API-only clients are not misclassified.
 - Sign-in verification: After CAPTCHA verification and password verification
-  succeed for an inactive account (default 90 days), accounts with a verified
+  succeed for an inactive account (default 30 days; updated from 90 days in
+  `2026.12.0-neko.blue.1.1`), accounts with a verified
   email receive a 6-digit single-use verification code stored hashed in Redis
   (default 10-minute TTL, 5-attempt limit, 60-second resend cooldown, 5 sends
   per hour) paired with a short-lived `challengeId` so `MkSignin` completes the
@@ -694,6 +695,37 @@ Local `git diff --check`, SPDX check (2,520 files), clean `git apply --check`,
 AST parsing, and helper/config assertions also pass. Production browser UI
 verification of the admin user view and inactive OTP sign-in flow is left to
 operator verification.
+
+#### Shorten default inactivity threshold from 90 days to 30 days (`2026.12.0-neko.blue.1.1`)
+
+Files:
+
+- `.config/example.yml`
+- `packages/backend/src/config.ts`
+- `packages/backend/test/unit/core/InactiveLoginProtectionService.ts`
+- `packages/backend/test/unit/server/api/SigninApiService.inactive.ts`
+
+Updates the default `inactiveLoginProtection.inactivityDays` value from `90` to
+`30` days (exporting `resolveInactiveLoginProtectionConfig` and
+`InactiveLoginProtectionConfigSource` for direct unit-test coverage) and aligns
+`.config/example.yml` and the backend unit tests with the 30-day threshold.
+Root `package.json` version remains `2026.12.0-neko.blue.1` as requested;
+email templates, admin user details, and locale strings read `inactivityDays`
+dynamically, so no frontend, locale, `misskey-js`, or database migration
+changes are required.
+
+Validation (`2026.12.0-neko.blue.1.1` patch SHA-256
+`b4fe0e8b0e69b931a9aa91a67bbf6342977c17855ab9e4184262de035b0d7ff5`): PASS on the
+VPS (`2026.12.0-neko.blue.1`) for `sha256sum -c`, clean `git apply --check` /
+`git apply`, `pnpm --filter backend typecheck` (`tsc --noEmit`, 0 errors),
+changed-file backend ESLint (`config.ts`, `InactiveLoginProtectionService.ts`,
+`SigninApiService.inactive.ts`, 0 errors), backend Vitest unit tests (2 files /
+16 tests passing), `pnpm --filter backend build` (`rolldown -c`),
+`.config/default.yml` YAML validation with `inactivityDays: 30`,
+`misskey.service` restart (master/worker active), and `/api/meta` returning
+`2026.12.0-neko.blue.1`. Local `git diff --check`, SPDX check (2,578 files),
+clean `HEAD` `git apply --check`, AST parsing, and config-resolver assertions
+also pass.
 
 ### Add year-round seasonal screen effects with a shared Canvas 2D engine
 
