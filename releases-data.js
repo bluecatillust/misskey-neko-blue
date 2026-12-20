@@ -9,6 +9,33 @@ window.NEKO_RELEASES_META = {
 
 window.NEKO_RELEASES = [
 	{
+		version: '2026.12.0-neko.blue.1.2',
+		date: '2026-12-20',
+		commit: 'e67bb86eef589c5dc5436d326dc65763cb24367e',
+		categories: ['improve'],
+		title: '複数リアクション（最大5個）の対象を neko.blue と fedibird.com の投稿に限定',
+		summary: '1つの投稿に最大5個まで付けられる複数リアクション機能について、neko.blue と fedibird.com の投稿には引き続き5個まで付与できるまま、それ以外の外部サーバーの投稿には Misskey 標準と同じ1個までの付与に制限しました。',
+		highlights: [
+			{
+				label: 'neko.blue と fedibird.com の投稿は引き続き最大5個まで付与可能',
+				text: '自サーバー（neko.blue）および複数リアクションに対応している fedibird.com の投稿に対しては、これまで通りピッカーを開いたまま最大5個までリアクションを付けられます。',
+			},
+			{
+				label: 'その他の外部サーバーの投稿は1個まで（Misskey 標準の操作感に統一）',
+				text: 'neko.blue・fedibird.com 以外のサーバーの投稿には1個までしか付けられないようにしました。絵文字を1つ選ぶとピッカーが自動で閉じ、リアクション済みの投稿ではフッターの「＋」が取り消しボタン「×」に変わってワンクリックで即取り消しできます。',
+			},
+			{
+				label: '既に付いている過去リアクションの取り消しにも配慮',
+				text: '他サーバーの投稿にすでに1個リアクションしている間は他のリアクションボタンや本文絵文字メニューからの追加が抑止されます。過去に2個以上付けていた他サーバー投稿でも、付けたリアクションの個別取り消しはそのまま行えます。',
+			},
+		],
+		techNotes: [
+			'ReactionService.create() で投稿元ホスト（note.userHost）を判定し、null（自サーバー）と fedibird.com は上限 5、それ以外の外部サーバーは上限 1（2個目以降は標準の ALREADY_REACTED）に制限',
+			'フロントエンドに note-reaction-limit.ts を追加し、上限1個の投稿では reaction-picker.ts の自動クローズ（リノートは対象元ノートで判定）、フッターの × ボタンによる即時取り消し、MkReactionsViewer / MFM 絵文字メニューの追加抑止を適用',
+			'DBマイグレーション・翻訳・misskey-js 変更なし。ルート package.json の表示バージョンは 2026.12.0-neko.blue.1 のまま維持',
+		],
+	},
+	{
 		version: '2026.12.0-neko.blue.1.1',
 		date: '2026-12-19',
 		commit: 'b7703ac816de4312445a96d9dd3efdae1c4be358',
