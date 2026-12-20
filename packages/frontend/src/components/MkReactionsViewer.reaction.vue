@@ -50,15 +50,18 @@ import { mute as muteEmoji, unmute as unmuteEmoji, checkMuted as isEmojiMuted } 
 import { addToEmojiPalette } from '@/utility/emoji-palette.js';
 import { haptic } from '@/utility/haptic.js';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	noteId: Misskey.entities.Note['id'];
 	reaction: string;
 	reactionEmojis: Misskey.entities.Note['reactionEmojis'];
 	myReaction: Misskey.entities.Note['myReaction'];
 	myReactions?: Misskey.entities.Note['myReactions'];
+	allowsMultipleReactions?: boolean;
 	count: number;
 	isInitial: boolean;
-}>();
+}>(), {
+	allowsMultipleReactions: true,
+});
 
 const mock = inject(DI.mock, false);
 
@@ -89,14 +92,13 @@ const reactionToUse = computed(() => localEquivalentEmojiName.value == null
 
 const reactionEmojiNameToUse = computed(() => getEmojiNameFromReaction(reactionToUse.value));
 
-const selectedReaction = computed(() => {
-	const myReactions = props.myReactions ?? (props.myReaction ? [props.myReaction] : []);
-	return myReactions.find(reaction => reaction === reactionToUse.value || reaction === props.reaction);
-});
+const myReactions = computed(() => props.myReactions ?? (props.myReaction ? [props.myReaction] : []));
+
+const selectedReaction = computed(() => myReactions.value.find(reaction => reaction === reactionToUse.value || reaction === props.reaction));
 
 const isReacted = computed(() => selectedReaction.value != null);
 
-const canToggle = computed(() => {
+const canUseEmoji = computed(() => {
 	const emoji = reactionToUse.value.startsWith(':')
 		? customEmojisMap.get(reactionEmojiNameToUse.value)
 		: getUnicodeEmojiOrNull(reactionToUse.value);
@@ -105,6 +107,8 @@ const canToggle = computed(() => {
 	//return $i != null && emoji != null && checkReactionPermissions($i, props.note, emoji);
 	return $i != null && emoji != null;
 });
+
+const canToggle = computed(() => canUseEmoji.value && (props.allowsMultipleReactions || myReactions.value.length === 0 || isReacted.value));
 
 async function toggleReaction() {
 	if (!canToggle.value) return;
@@ -225,7 +229,7 @@ async function menu(ev: PointerEvent) {
 		});
 	}
 
-	if (canToggle.value) {
+	if (canUseEmoji.value) {
 		menuItems.push({
 			text: i18n.ts.addToEmojiPalette,
 			icon: 'ti ti-palette',

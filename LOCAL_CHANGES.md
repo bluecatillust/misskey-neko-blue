@@ -154,14 +154,66 @@ single-reaction field for compatibility with older clients.
 For Misskey 2026.10.1, the aggregate reaction updates also retain upstream's
 parameterized SQL handling for reaction names and user/reaction cache pairs.
 
+#### Limit local multiple reactions to local and `fedibird.com` notes (`2026.12.0-neko.blue.1.2`)
+
+Files:
+
+- `packages/backend/src/core/ReactionService.ts`
+- `packages/backend/test/unit/ReactionService.ts`
+- `packages/frontend/src/utility/note-reaction-limit.ts`
+- `packages/frontend/src/utility/reaction-picker.ts`
+- `packages/frontend/src/composables/use-note.ts`
+- `packages/frontend/src/components/MkNote.vue`
+- `packages/frontend/src/components/MkNoteDetailed.vue`
+- `packages/frontend/src/components/MkReactionsViewer.vue`
+- `packages/frontend/src/components/MkReactionsViewer.reaction.vue`
+- `packages/frontend/test/unit/note-reaction-limit.test.ts`
+
+Restricts local users' 5-reaction limit to notes authored on the local server
+(`neko.blue`, `note.userHost == null`) and `fedibird.com` (case-insensitive),
+while limiting notes from all other remote servers to a single reaction per user
+(returning standard `ALREADY_REACTED` on attempts to add another reaction).
+Remote-user inbound reactions remain unchanged (single-reaction replacement for
+all remote users), and any historical notes from other servers that already have
+multiple reactions still allow individual deletion while blocking new additions.
+Root `package.json` version remains `2026.12.0-neko.blue.1` as requested, and no
+database migration, locale, or `misskey-js` changes are required.
+
+On single-reaction remote notes, the frontend matches standard Misskey behavior:
+choosing a reaction closes the reaction picker automatically (resolving pure
+renotes to the target note via `getAppearNote`), once reacted the footer `+`
+button switches to an `×` icon that immediately removes the reaction without a
+confirmation dialog, other reaction buttons become non-toggleable while keeping
+the right-click "add to emoji palette" action available, and MFM emoji menus
+hide the reaction action until the existing reaction is removed.
+
+Validation (`2026.12.0-neko.blue.1.2` patch SHA-256
+`7372d6b736b2fd5804bc12d2da62afbdb2a21baa9c3d312c086415c82b82b953`): PASS on the
+VPS (`2026.12.0-neko.blue.1`, Node.js `v26.15.1`, pnpm `12.24.0`) for
+`sha256sum -c`, clean `git apply --check` / `git apply`, backend typecheck
+(`tsc --noEmit` across `src`, `test`, and `test-federation`, 0 errors), frontend
+typecheck (`vue-tsc --noEmit`, 0 errors), changed-file ESLint (2 backend and 8
+frontend files, 0 errors), frontend Vitest unit tests
+(`note-reaction-limit.test.ts`, 2/2 passed), isolated DB-free Vitest execution
+against the patched `ReactionService` host-limit cases (5/5 passed; the full
+`test/unit/ReactionService.ts` suite was skipped on the VPS because no local
+test DB/Redis is running on ports `54312`/`56312`), backend `rolldown` build,
+frontend `vite` + locale-inliner build, `misskey.service` restart
+(master/worker active on port 3000), and `/api/meta` returning
+`2026.12.0-neko.blue.1`. Local `git diff --check`, SPDX check (2,580 files),
+clean `HEAD` `git apply --check`, TS/Vue script parsing, and helper assertions
+also pass.
+
 ### Keep the reaction picker open after selection
 
 File:
 `packages/frontend/src/utility/reaction-picker.ts`
 
-The reaction picker remains open after an emoji is selected, allowing users to
-add or remove multiple reactions consecutively. It still closes when users
-click outside the picker or press Escape.
+For notes that allow multiple reactions (`neko.blue` and `fedibird.com`), the
+reaction picker remains open after an emoji is selected, allowing users to add
+or remove multiple reactions consecutively; it still closes when users click
+outside the picker or press Escape. For single-reaction remote notes, the picker
+closes automatically after selection (`2026.12.0-neko.blue.1.2`).
 
 ### Crop profile images selected from Drive
 

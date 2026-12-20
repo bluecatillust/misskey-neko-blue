@@ -25,6 +25,7 @@ import { useTooltip } from '@/composables/use-tooltip.js';
 import { claimAchievement } from '@/utility/achievements.js';
 import { showMovedDialog } from '@/utility/show-moved-dialog.js';
 import { getAppearNote } from '@/utility/get-appear-note.js';
+import { allowsMultipleReactionsOnNote } from '@/utility/note-reaction-limit.js';
 import { prefer } from '@/preferences.js';
 import { getPluginHandlers } from '@/plugin.js';
 import { $i } from '@/i.js';
@@ -161,6 +162,7 @@ export function useNote(
 	const isLong = shouldCollapsed(appearNote, urls ?? []);
 	const collapsed = ref(appearNote.cw == null && isLong);
 	const canRenote = ['public', 'home'].includes(appearNote.visibility) || (appearNote.visibility === 'followers' && appearNote.userId === $i?.id);
+	const allowsMultipleReactions = allowsMultipleReactionsOnNote(appearNote.user.host);
 	const showTicker = (prefer.s.instanceTicker === 'always') || (prefer.s.instanceTicker === 'remote' && appearNote.user.instance);
 	const renoteCollapsed = ref(prefer.s.collapseRenotes && isRenote && (($i && ($i.id === rawNote.userId || $i.id === appearNote.userId)) || ($appearNote.myReaction != null)));
 
@@ -250,6 +252,15 @@ export function useNote(
 		const isLoggedIn = await pleaseLogin({ openOnRemote: pleaseLoginContext });
 		if (!isLoggedIn) return;
 		showMovedDialog();
+
+		if (!allowsMultipleReactions && $appearNote.myReaction != null) {
+			if (props.mock) {
+				if (createReactionMock) createReactionMock($appearNote.myReaction);
+				return;
+			}
+			undoReact();
+			return;
+		}
 
 		blur();
 		reactionPicker.show(els.reactButton?.value ?? null, rawNote, async (reaction) => {
@@ -434,6 +445,7 @@ export function useNote(
 		isLong,
 		showTicker,
 		canRenote,
+		allowsMultipleReactions,
 
 		// アクション関数
 		renote,

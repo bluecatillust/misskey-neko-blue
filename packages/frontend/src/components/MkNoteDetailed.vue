@@ -84,7 +84,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:author="appearNote.user"
 						:nyaize="'respect'"
 						:enableEmojiMenu="true"
-						:enableEmojiMenuReaction="true"
+						:enableEmojiMenuReaction="allowsMultipleReactions || $appearNote.myReaction == null"
 					/>
 					<MkCwButton v-model="showContent" :text="appearNote.text" :renote="appearNote.renote" :files="appearNote.files" :poll="appearNote.poll"/>
 				</p>
@@ -99,7 +99,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:nyaize="'respect'"
 						:emojiUrls="appearNote.emojis"
 						:enableEmojiMenu="true"
-						:enableEmojiMenuReaction="true"
+						:enableEmojiMenuReaction="allowsMultipleReactions || $appearNote.myReaction == null"
 						class="_selectable"
 					/>
 					<a v-if="appearNote.renote != null" :class="$style.rn">RN:</a>
@@ -151,6 +151,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:reactionEmojis="$appearNote.reactionEmojis"
 					:myReaction="$appearNote.myReaction"
 					:myReactions="$appearNote.myReactions"
+					:allowsMultipleReactions="allowsMultipleReactions"
 					:noteId="appearNote.id"
 				/>
 				<button class="_button" :class="$style.noteFooterButton" @click="reply()">
@@ -173,6 +174,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<button ref="reactButton" :class="$style.noteFooterButton" class="_button" @click="react()">
 					<i v-if="appearNote.reactionAcceptance === 'likeOnly' && $appearNote.myReaction != null" class="ti ti-heart-filled" style="color: var(--MI_THEME-love);"></i>
 					<i v-else-if="appearNote.reactionAcceptance === 'likeOnly'" class="ti ti-heart"></i>
+					<i v-else-if="!allowsMultipleReactions && $appearNote.myReaction != null" class="ti ti-x"></i>
 					<i v-else class="ti ti-plus"></i>
 					<p v-if="(appearNote.reactionAcceptance === 'likeOnly' || prefer.s.showReactionsCount) && $appearNote.reactionCount > 0" :class="$style.noteFooterButtonCount">{{ number($appearNote.reactionCount) }}</p>
 				</button>
@@ -300,6 +302,7 @@ const {
 	translation,
 	muted,
 	canRenote,
+	allowsMultipleReactions,
 	isMyRenote,
 	parsed,
 	urls,

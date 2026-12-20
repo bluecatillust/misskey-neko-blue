@@ -23,6 +23,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:noteId="props.noteId"
 		:myReaction="props.myReaction"
 		:myReactions="props.myReactions"
+		:allowsMultipleReactions="props.allowsMultipleReactions"
 		@reactionToggled="onMockToggleReaction"
 	/>
 	<slot v-if="hasMoreReactions" name="more"></slot>
@@ -48,8 +49,10 @@ const props = withDefaults(defineProps<{
 	reactionEmojis: Misskey.entities.Note['reactionEmojis'];
 	myReaction: Misskey.entities.Note['myReaction'];
 	myReactions?: Misskey.entities.Note['myReactions'];
+	allowsMultipleReactions?: boolean;
 	maxNumber?: number;
 }>(), {
+	allowsMultipleReactions: true,
 	maxNumber: Infinity,
 });
 

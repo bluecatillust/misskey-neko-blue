@@ -59,7 +59,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:author="appearNote.user"
 						:nyaize="'respect'"
 						:enableEmojiMenu="true"
-						:enableEmojiMenuReaction="true"
+						:enableEmojiMenuReaction="allowsMultipleReactions || $appearNote.myReaction == null"
 					/>
 					<MkCwButton v-model="showContent" :text="appearNote.text" :renote="appearNote.renote" :files="appearNote.files" :poll="appearNote.poll" style="margin: 4px 0;"/>
 				</p>
@@ -75,7 +75,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							:nyaize="'respect'"
 							:emojiUrls="appearNote.emojis"
 							:enableEmojiMenu="true"
-							:enableEmojiMenuReaction="true"
+							:enableEmojiMenuReaction="allowsMultipleReactions || $appearNote.myReaction == null"
 							class="_selectable"
 						/>
 						<div v-if="translating || translation" :class="$style.translation">
@@ -119,6 +119,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				:reactionEmojis="$appearNote.reactionEmojis"
 				:myReaction="$appearNote.myReaction"
 				:myReactions="$appearNote.myReactions"
+				:allowsMultipleReactions="allowsMultipleReactions"
 				:noteId="appearNote.id"
 				:maxNumber="16"
 				@mockUpdateMyReaction="emitUpdReaction"
@@ -148,6 +149,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<button ref="reactButton" :class="$style.footerButton" class="_button" @click="react(handleToggleReactionMock)">
 					<i v-if="appearNote.reactionAcceptance === 'likeOnly' && $appearNote.myReaction != null" class="ti ti-heart-filled" style="color: var(--MI_THEME-love);"></i>
 					<i v-else-if="appearNote.reactionAcceptance === 'likeOnly'" class="ti ti-heart"></i>
+					<i v-else-if="!allowsMultipleReactions && $appearNote.myReaction != null" class="ti ti-x"></i>
 					<i v-else class="ti ti-plus"></i>
 					<p v-if="(appearNote.reactionAcceptance === 'likeOnly' || prefer.s.showReactionsCount) && $appearNote.reactionCount > 0" :class="$style.footerButtonCount">{{ number($appearNote.reactionCount) }}</p>
 				</button>
@@ -272,6 +274,7 @@ const {
 	isLong,
 	showTicker,
 	canRenote,
+	allowsMultipleReactions,
 
 	renote,
 	reply,

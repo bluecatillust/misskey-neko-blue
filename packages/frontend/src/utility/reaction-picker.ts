@@ -8,11 +8,14 @@ import { shallowRef, ref, watch } from 'vue';
 import MkEmojiPickerDialog from '@/components/MkEmojiPickerDialog.vue';
 import { popup } from '@/os.js';
 import { prefer } from '@/preferences.js';
+import { getAppearNote } from '@/utility/get-appear-note.js';
+import { allowsMultipleReactionsOnNote } from '@/utility/note-reaction-limit.js';
 
 class ReactionPicker {
 	private reactionsRef = ref<string[]>([]);
 	private anchorElement = shallowRef<HTMLElement | null>(null);
 	private targetNote = shallowRef<Misskey.entities.Note | null>(null);
+	private choseAndClose = ref(false);
 	private showing = ref(false);
 	private registered = false;
 	private onChosen?: (reaction: string) => void;
@@ -33,8 +36,10 @@ class ReactionPicker {
 		onClosed?: () => void,
 	) {
 		const onPreviousClosed = this.onClosed;
+		const appearNote = targetNote ? (getAppearNote(targetNote) ?? targetNote) : null;
 		this.anchorElement.value = anchorElement;
 		this.targetNote.value = targetNote;
+		this.choseAndClose.value = appearNote != null && !allowsMultipleReactionsOnNote(appearNote.user.host);
 		this.onChosen = onChosen;
 		this.onClosed = onClosed;
 		this.showing.value = true;
@@ -54,7 +59,7 @@ class ReactionPicker {
 			anchorElement: this.anchorElement,
 			pinnedEmojis: this.reactionsRef,
 			asReactionPicker: true,
-			choseAndClose: false,
+			choseAndClose: this.choseAndClose,
 			targetNote: this.targetNote,
 			manualShowing: this.showing,
 		}, {

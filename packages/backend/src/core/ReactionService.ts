@@ -34,6 +34,17 @@ import { PER_NOTE_REACTION_USER_PAIR_CACHE_MAX } from '@/const.js';
 
 const FALLBACK = '\u2764';
 const MAX_REACTIONS_PER_LOCAL_USER_PER_NOTE = 5;
+const MAX_REACTIONS_PER_LOCAL_USER_PER_SINGLE_REACTION_NOTE = 1;
+const MULTIPLE_REACTION_ALLOWED_REMOTE_HOSTS = new Set([
+	'fedibird.com',
+]);
+
+export function getMaxReactionsForLocalUserOnNote(noteUserHost: string | null | undefined): number {
+	if (noteUserHost == null) return MAX_REACTIONS_PER_LOCAL_USER_PER_NOTE;
+	return MULTIPLE_REACTION_ALLOWED_REMOTE_HOSTS.has(noteUserHost.trim().toLowerCase())
+		? MAX_REACTIONS_PER_LOCAL_USER_PER_NOTE
+		: MAX_REACTIONS_PER_LOCAL_USER_PER_SINGLE_REACTION_NOTE;
+}
 
 const legacies: Record<string, string> = {
 	'like': '👍',
@@ -189,7 +200,8 @@ export class ReactionService {
 		};
 
 		if (user.host == null) {
-			// 同じユーザーによる同じ投稿への同時操作を直列化し、5個の上限を確実に守る。
+			const maxReactions = getMaxReactionsForLocalUserOnNote(note.userHost);
+			// 同じユーザーによる同じ投稿への同時操作を直列化し、投稿元サーバーごとの上限を確実に守る。
 			await this.withReactionLock(user.id, note.id, async transactionalEntityManager => {
 				const repository = transactionalEntityManager.getRepository(MiNoteReaction);
 				const existingReactions = await repository.findBy({
@@ -199,7 +211,10 @@ export class ReactionService {
 				if (existingReactions.some(existing => existing.reaction === reaction)) {
 					throw new IdentifiableError('51c42bb4-931a-456b-bff7-e5a8a70dd298');
 				}
-				if (existingReactions.length >= MAX_REACTIONS_PER_LOCAL_USER_PER_NOTE) {
+				if (existingReactions.length >= maxReactions) {
+					if (maxReactions <= 1) {
+						throw new IdentifiableError('51c42bb4-931a-456b-bff7-e5a8a70dd298');
+					}
 					throw new IdentifiableError('86f9f524-7c02-46a3-9b6a-3f607d0ec1a8');
 				}
 				await insertReaction(repository);
