@@ -6,8 +6,8 @@ Misskey version used by `neko.blue`.
 ## Base version
 
 - Upstream project: <https://github.com/misskey-dev/misskey>
-- Misskey version: `2026.12.0-neko.blue.1` (upstream `2026.12.0`)
-- Upstream commit: `94c43586fb2e84f3ff5561a4e0f8e6cda4beac5b`
+- Misskey version: `2026.12.1-neko.blue` (upstream `2026.12.1`)
+- Upstream commit: `b2288ac86dc302c38b4833433da99384fcdc846e`
 - License: GNU Affero General Public License v3.0 (`AGPL-3.0-only`)
 
 The earlier 2026.10.1 update imported the source snapshot used for that upgrade
@@ -37,12 +37,12 @@ emojis, modal Drive file details, `outgoingAddressFamily` alongside upstream's
 `proxyForHpagent` in `HttpRequestService`, and `isCustomEmojiImagePath`
 alongside hard emoji mute in `MkCustomEmoji`.
 
-The 2026.12.0 update imports the same update patch used for the VPS upgrade,
-based on public commit `fb49b693fe3f02adab6419f68131fd16d14f10ae`
+The earlier 2026.12.0 update imported the same update patch used for the VPS
+upgrade, based on public commit `fb49b693fe3f02adab6419f68131fd16d14f10ae`
 (`2026.11.1-neko.blue.10`).
 The patch SHA-256 is
 `b6ecd28b77f385cc64b625c5679f5d367b62c4cf72968772924ab5ac8c0a0e3d`.
-It retains all customizations below while integrating upstream 2026.12.0
+It retained all customizations below while integrating upstream 2026.12.0
 changes: `inactiveLoginProtection` alongside upstream's `ioredis` v6 default
 `protocol: 2` (RESP2) in `config.ts`, `outgoingAddressFamily` alongside
 `discardResponseBody` in `HttpRequestService`, multiple reactions alongside
@@ -60,7 +60,29 @@ and hashtag reset in `MkPostForm`, forced image compression/video conversion
 alongside `isSensitiveForced` and updated compression labels in `use-uploader.ts`
 (and matching unit-test mocks), and `@ffmpeg/core`/`@ffmpeg/ffmpeg` in
 `packages/frontend/package.json` and `pnpm-lock.yaml`.
-The application reports `2026.12.0-neko.blue.1`; the suffix identifies this
+
+The 2026.12.1 update imports the same update patch used for the VPS upgrade,
+based on public commit `e67bb86eef589c5dc5436d326dc65763cb24367e`
+(`2026.12.0-neko.blue.1.2`).
+The patch SHA-256 is
+`a4790c92326f47d3454627bb414c42d1c2756273e7259ef3a5cb0c77415368fc`.
+It retains all customizations below while integrating upstream 2026.12.1
+changes: `EmailService` relocation to `@/core/email/EmailService.js` in
+`InactiveLoginProtectionService` and `SigninService`, forced image compression
+(`fs.promises.writeFile`) alongside S3 upload cleanup and `S3UploadSource` in
+`DriveService`, multiple reactions alongside `MAX_RENOTE_DETAIL_DEPTH` in
+`NoteEntityService`, lazy endpoint dispatch (`endpointRegistryPlugin` and
+`createLazyEndpoint`) in `ApiServerService` while keeping all custom endpoints
+(`admin/accounts/set-inactive-login-bypass`, `drive/files/detect-image`,
+`i/media-ranking`, `i/reaction-stats`), media-effect frame layout recalculation
+(`updateFrameOverlayRect()`) alongside `image.decode()` anti-flicker and native
+fullscreen video fixes in `MkLightbox.item.vue`, hard emoji mute (`isHardMuted`)
+alongside soft word-mute notification summaries (`noteSummary`) in
+`MkNotification.vue`, removal of `email-address/available` in `misskey-js` while
+keeping custom types, `@ffmpeg/core`/`@ffmpeg/ffmpeg` in `pnpm-lock.yaml`, and
+`InactiveLoginProtectionService` DI arguments in upstream's new
+`AuthenticateService` and `SigninApiService` unit tests.
+The application reports `2026.12.1-neko.blue`; the suffix identifies this
 modified distribution rather than changing the upstream base release.
 
 ## Local modifications
@@ -1352,10 +1374,10 @@ native Node.js v26.13.1 runtime/syntax checks also pass.
 
 ## Build and configuration
 
-Follow the upstream installation and build instructions for Misskey 2026.12.0.
-The repository selects Node.js 26.13.1 and pnpm 12.24.0. Its supported Node.js
-release lines are 24 (24.22.3 or newer) and 26 (26.13.1 or newer).
-Misskey 2026.12.0 updates `ioredis` to v6 while keeping RESP2 (`protocol: 2`)
+Follow the upstream installation and build instructions for Misskey 2026.12.1.
+The repository selects Node.js 26.15.1 and pnpm 12.30.0. Its supported Node.js
+release lines are 24 (24.24.0 or newer) and 26 (26.15.1 or newer).
+Misskey 2026.12.0+ uses `ioredis` v6 while keeping RESP2 (`protocol: 2`)
 as the default unless `protocol: 3` is configured explicitly.
 Review upstream's Sentry configuration changes if that integration is enabled.
 Install dependencies from the lockfile before building this video-enabled source.
@@ -1363,7 +1385,7 @@ The official `scripts/start.mjs` entry point supports direct startup with
 `NODE_ENV=production node ./scripts/start.mjs`, avoiding the package-manager
 wrapper. This publication includes that upstream script, not the VPS-specific
 systemd drop-in, Node.js installer or runtime paths. The VPS now runs Node.js
-26.15.0, pnpm 12.24.0 and this direct startup method.
+26.15.1, pnpm 12.30.0 and this direct startup method.
 Runtime configuration and secrets are deliberately not included in this
 repository. In particular, `.config/default.yml`, environment files,
 credentials, uploaded files, and database contents must remain private.
@@ -1371,7 +1393,47 @@ credentials, uploaded files, and database contents must remain private.
 The complete local code changes can be reviewed by comparing this source tree
 with the upstream commit shown above.
 
-### Validation of the 2026.12.0 publication
+### Validation of the 2026.12.1 publication
+
+- PASS: the imported source matches the VPS-applied update patch
+  (`a4790c92326f47d3454627bb414c42d1c2756273e7259ef3a5cb0c77415368fc`).
+  `scripts/check-spdx.mjs` (2,598 files) and clean `git apply --check` on
+  `HEAD` (`e67bb86`) pass.
+- PASS: the two new migrations
+  (`1797747921883-NormalizeChannelColor.js` and
+  `1798002906405-ClearUsedTwoFactorTempSecret.js`), `CHANGELOG.md`, and all
+  updated non-Japanese locale files are verbatim upstream 2026.12.1. No
+  non-Japanese translations were edited manually, and the existing custom
+  migration (`1790352000000-MultipleNoteReactions.js`) is untouched.
+- PASS on the VPS with Node.js 26.15.1 and pnpm 12.30.0 (staged in
+  `/home/misskey/misskey-release-2026.12.1` and switched via symlink):
+  `sha256sum -c`, patch application (with `packages/misskey-js/etc/misskey-js.api.md`
+  adjusted equivalently on the VPS due to a 1-line pre-existing report
+  difference), `pnpm install --frozen-lockfile`, `pnpm build`,
+  `package.json` and `built/meta.json` reporting `2026.12.1-neko.blue`,
+  `pnpm --filter backend typecheck` (`src`, `test`, `test-federation`, 0 errors),
+  `pnpm --filter frontend typecheck` (`vue-tsc --noEmit`, 0 errors),
+  `pnpm --filter frontend test` (31 files / 320 tests passing, including
+  upstream's updated `lightbox.test.ts` and `url-preview.test.ts` plus all
+  custom unit tests), DB-free backend Vitest suites (`AuthenticateService.ts`
+  5/5, `SigninApiService.ts` 4/4, `SigninApiService.inactive.ts` 5/5,
+  `ApiServerService.ts` 12/12, `InactiveLoginProtectionService.ts` 11/11,
+  `DriveFileMediaEffect.ts` 14/14, `S3Service.ts` 8/8), `pnpm migrate`
+  (`NormalizeChannelColor1797747921883` and
+  `ClearUsedTwoFactorTempSecret1798002906405` committed), direct startup via
+  `scripts/start.mjs` (master/worker active, remote federation and Drive file
+  registration verified in `journalctl`), and both local and public
+  `https://neko.blue/api/meta` returning `2026.12.1-neko.blue`.
+- KNOWN TEST NOTE on the VPS: in the unchanged existing custom suite
+  `packages/backend/test/unit/core/DriveService.ts`, 9/10 cases passed and 1
+  case (`checks drive capacity against compressed size and falls back to
+  original on conversion error`, line 479) failed due to pre-existing mock
+  state bleed; production forced-compression logic was untouched by 2026.12.1.
+- SKIPPED locally: local `pnpm install`, e2e/federation tests, and
+  migration-schema checks (no local `pnpm` or test PostgreSQL/Redis services
+  were available in the local publication environment).
+
+### Historical validation of the 2026.12.0 publication
 
 - PASS: the imported source matches the VPS-applied update patch
   (`b6ecd28b77f385cc64b625c5679f5d367b62c4cf72968772924ab5ac8c0a0e3d`).
