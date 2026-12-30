@@ -9,6 +9,41 @@ window.NEKO_RELEASES_META = {
 
 window.NEKO_RELEASES = [
 	{
+		version: '2026.12.1-neko.blue.1',
+		date: '2026-12-31',
+		commit: '5364928f6952102e209e6c38a9721900189faca7',
+		categories: ['feature'],
+		title: '投稿した画像・動画を自動でまとめる「ポートフォリオ」機能を追加',
+		summary: 'プロフィールに独立した「ポートフォリオ」タブ（/@ユーザー名/portfolio）を追加しました。設定で ON にすると、公開ノートに投稿した画像・動画が自動で作品一覧にまとまり、タグ絞り込み・代表作ピン留め・Masonry 表示・ドライブからの直接追加・専用 OGP での共有ができます。',
+		highlights: [
+			{
+				label: 'オプトイン方式のプロフィール「ポートフォリオ」タブ＆過去投稿インポート',
+				text: '初期状態は OFF のため、使いたい方だけプロフィール上の「ポートフォリオ」タブまたは「設定 > プロフィール > ポートフォリオ」から有効化できます。ON にしたあと、過去の公開ノートからまとめて取り込むことも可能です（すでに非表示にした作品は復活しません）。',
+			},
+			{
+				label: '投稿フォームで完結するハイブリッド操作＆直近 5 件のタグ候補',
+				text: '有効化したユーザーが公開ノートに画像・動画を添付すると、「ポートフォリオに追加（デフォルト ON）」とタグ入力欄が表示され、直近 5 件（重複除外）のタグ候補からワンクリックで追加できます。各サムネイルのメニューから画像単位での除外や個別タグ設定も行えます（連合なし・リプライ・チャンネル・フォロワー限定・ダイレクトは自動で除外されます）。',
+			},
+			{
+				label: 'ドライブからの直接追加＆ファイルベース管理',
+				text: 'タイムラインに流さず、ポートフォリオ画面の「ドライブから追加」やドライブのファイルメニューから直接作品を追加することもできます。同じドライブ画像を再掲しても二重登録されず、元ノートだけを削除しても作品とタグはポートフォリオに残ります。',
+			},
+			{
+				label: 'Masonry 表示・複数タグ AND 絞り込み・2 ペイン詳細モーダル・一括管理',
+				text: '元の縦横比を活かす Masonry 表示と正方形グリッドを切り替えられ、新しい順・古い順・リアクション数順での並び替えや、代表作のピン留め（最大 8 枚）、複数タグの AND 絞り込み（?tag=... の URL 共有対応）ができます。作品クリック時の詳細モーダルからは、そのまま複数リアクションやその場でのタグ編集、同じノートの別カット移動が可能です。',
+			},
+			{
+				label: 'ポートフォリオ専用のセンシティブ/CW 一括 OFF と共有用 OGP',
+				text: 'センシティブ画像や CW 付き投稿は既定で目隠し表示されますが、ポートフォリオページ内では未ログインの閲覧者でも個別クリックや「センシティブ/CW 一括 OFF」スイッチで閲覧できます（通常タイムラインの未ログイン制限は維持）。また、URL を外部 SNS 等に共有すると「○○のポートフォリオ」専用のタイトルと非センシティブ作品のサムネイルが OGP カードに表示されます。',
+			},
+		],
+		techNotes: [
+			'DBマイグレーション: 1798500000000-AddPortfolio.js（user_profile に portfolioEnabled / portfolioIncludeHome / portfolioAutoHashtag を追加し、portfolio_item テーブルと (userId, fileId) ユニーク制約・GIN タグインデックスを新設）',
+			'新規 API: users/portfolio/items, users/portfolio/tags, i/portfolio/add-files, i/portfolio/import, i/portfolio/recent-tags, i/portfolio/update-items、および notes/create（任意 portfolio パラメータ）・i/update の拡張',
+			'ファイルベース主軸設計: drive_file 削除時は CASCADE、元 note 削除時は SET NULL で作品とタグを保持。ClientServerService / UserPage で /@:user/portfolio の専用 OGP を返却',
+		],
+	},
+	{
 		version: '2026.12.1-neko.blue',
 		date: '2026-12-27',
 		commit: 'e23a84122ff45afa3ecb2b2cc42c6b40e90a2195',
