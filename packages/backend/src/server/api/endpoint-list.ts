@@ -278,6 +278,7 @@ export * as 'i/import-muting' from './endpoints/i/import-muting.js';
 export * as 'i/import-user-lists' from './endpoints/i/import-user-lists.js';
 export * as 'i/media-ranking' from './endpoints/i/media-ranking.js';
 export * as 'i/portfolio/add-files' from './endpoints/i/portfolio/add-files.js';
+export * as 'i/portfolio/delete-items' from './endpoints/i/portfolio/delete-items.js';
 export * as 'i/portfolio/import' from './endpoints/i/portfolio/import.js';
 export * as 'i/portfolio/recent-tags' from './endpoints/i/portfolio/recent-tags.js';
 export * as 'i/portfolio/update-items' from './endpoints/i/portfolio/update-items.js';

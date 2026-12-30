@@ -4,12 +4,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div class="_spacer" style="--MI_SPACER-w: 1180px;">
+<div class="_spacer" style="--MI_SPACER-w: 1240px;">
 	<div :class="$style.root">
 		<!-- Disabled state -->
-		<div v-if="!isPortfolioEnabled" class="_panel" :class="$style.disabledPanel">
+		<div v-if="!isPortfolioEnabled" :class="$style.disabledCard">
 			<template v-if="isOwner">
-				<div :class="$style.disabledIcon"><i class="ti ti-layout-grid"></i></div>
+				<div :class="$style.disabledEyebrow">PORTFOLIO</div>
+				<div :class="$style.disabledIcon"><i class="ti ti-layout-collage"></i></div>
 				<h2 :class="$style.disabledTitle">{{ i18n.ts._portfolio.disabledOwnerTitle }}</h2>
 				<p :class="$style.disabledDesc">{{ i18n.ts._portfolio.disabledOwnerDescription }}</p>
 				<div :class="$style.disabledActions">
@@ -28,57 +29,113 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 		<!-- Active Portfolio -->
 		<template v-else>
-			<div class="_panel" :class="$style.controlsPanel">
-				<div :class="$style.controlsRow">
-					<div :class="$style.controlsLeft">
-						<select v-model="sort" :class="$style.select">
-							<option value="newest">{{ i18n.ts._portfolio.sortNewest }}</option>
-							<option value="oldest">{{ i18n.ts._portfolio.sortOldest }}</option>
-							<option value="reactions">{{ i18n.ts._portfolio.sortReactions }}</option>
-						</select>
+			<!-- Portfolio Hero Header -->
+			<header :class="$style.hero">
+				<div
+					v-if="user.bannerUrl"
+					:class="$style.heroBg"
+					:style="{ backgroundImage: `url(${user.bannerUrl})` }"
+				></div>
+				<div :class="$style.heroShade"></div>
+				<div :class="$style.heroInner">
+					<div :class="$style.heroIdentity">
+						<div :class="$style.heroEyebrow">PORTFOLIO</div>
+						<div :class="$style.heroTitleRow">
+							<h2 :class="$style.heroTitle"><MkUserName :user="user"/></h2>
+							<div :class="$style.heroStats">
+								<span :class="$style.statPill">{{ i18n.tsx._portfolio.worksCountLabel({ count: totalUnfilteredCount }) }}</span>
+								<span v-if="tags.length > 0" :class="$style.statPill">{{ i18n.tsx._portfolio.tagsCountLabel({ count: tags.length }) }}</span>
+							</div>
+						</div>
+					</div>
+					<div :class="$style.heroActions">
+						<button type="button" class="_button" :class="$style.actionPill" @click="copyShareUrl">
+							<i class="ti ti-share"></i>
+							<span>{{ i18n.ts._portfolio.copyShareUrl }}</span>
+						</button>
+						<button v-if="isOwner" type="button" class="_button" :class="$style.actionPill" @click="addFromDrive">
+							<i class="ti ti-cloud-upload"></i>
+							<span>{{ i18n.ts._portfolio.addFromDrive }}</span>
+						</button>
+						<button
+							v-if="isOwner"
+							type="button"
+							class="_button"
+							:class="[$style.actionPill, { [$style.actionPillAccent]: manageMode }]"
+							@click="toggleManageMode"
+						>
+							<i :class="manageMode ? 'ti ti-check' : 'ti ti-adjustments'"></i>
+							<span>{{ manageMode ? i18n.ts._portfolio.manageDone : i18n.ts._portfolio.manageMode }}</span>
+						</button>
+					</div>
+				</div>
+			</header>
 
-						<div :class="$style.segmented">
+			<!-- Minimal Gallery Toolbar -->
+			<div :class="$style.toolbar">
+				<div :class="$style.toolbarRow">
+					<div :class="$style.toolbarGroup">
+						<!-- Sort pill segment -->
+						<div :class="$style.pillSegment" role="group">
 							<button
 								type="button"
 								class="_button"
-								:class="[$style.segBtn, { [$style.segActive]: layout === 'masonry' }]"
-								@click="layout = 'masonry'"
+								:class="[$style.pillSegBtn, { [$style.pillSegActive]: sort === 'newest' }]"
+								@click="sort = 'newest'"
 							>
-								<i class="ti ti-layout-collage"></i> {{ i18n.ts._portfolio.layoutMasonry }}
+								{{ i18n.ts._portfolio.sortNewest }}
 							</button>
 							<button
 								type="button"
 								class="_button"
-								:class="[$style.segBtn, { [$style.segActive]: layout === 'square' }]"
-								@click="layout = 'square'"
+								:class="[$style.pillSegBtn, { [$style.pillSegActive]: sort === 'oldest' }]"
+								@click="sort = 'oldest'"
 							>
-								<i class="ti ti-layout-grid"></i> {{ i18n.ts._portfolio.layoutSquare }}
+								{{ i18n.ts._portfolio.sortOldest }}
+							</button>
+							<button
+								type="button"
+								class="_button"
+								:class="[$style.pillSegBtn, { [$style.pillSegActive]: sort === 'reactions' }]"
+								@click="sort = 'reactions'"
+							>
+								{{ i18n.ts._portfolio.sortReactions }}
 							</button>
 						</div>
 
-						<label :class="$style.toggleLabel">
-							<input v-model="revealAllSensitive" type="checkbox"/>
-							<span>{{ i18n.ts._portfolio.revealAllSensitive }}</span>
-						</label>
-
-						<label v-if="isOwner" :class="$style.toggleLabel">
-							<input v-model="showHidden" type="checkbox"/>
-							<span>{{ i18n.ts._portfolio.showHiddenItems }}</span>
-						</label>
+						<!-- Layout pill segment -->
+						<div :class="$style.pillSegment" role="group">
+							<button
+								type="button"
+								class="_button"
+								:class="[$style.pillSegBtn, $style.pillIconBtn, { [$style.pillSegActive]: layout === 'masonry' }]"
+								:title="i18n.ts._portfolio.layoutMasonry"
+								@click="layout = 'masonry'"
+							>
+								<i class="ti ti-layout-collage"></i>
+							</button>
+							<button
+								type="button"
+								class="_button"
+								:class="[$style.pillSegBtn, $style.pillIconBtn, { [$style.pillSegActive]: layout === 'square' }]"
+								:title="i18n.ts._portfolio.layoutSquare"
+								@click="layout = 'square'"
+							>
+								<i class="ti ti-layout-grid"></i>
+							</button>
+						</div>
 					</div>
 
-					<div :class="$style.controlsRight">
-						<MkButton small @click="copyShareUrl">
-							<i class="ti ti-link"></i> {{ i18n.ts._portfolio.copyShareUrl }}
-						</MkButton>
-						<MkButton v-if="isOwner" small @click="addFromDrive">
-							<i class="ti ti-cloud-plus"></i> {{ i18n.ts._portfolio.addFromDrive }}
-						</MkButton>
-						<MkButton v-if="isOwner" small :primary="manageMode" @click="toggleManageMode">
-							<i :class="manageMode ? 'ti ti-check' : 'ti ti-settings'"></i>
-							{{ manageMode ? i18n.ts._portfolio.manageDone : i18n.ts._portfolio.manageMode }}
-						</MkButton>
-					</div>
+					<!-- Sensitive/CW one-click toggle pill -->
+					<button
+						type="button"
+						class="_button"
+						:class="[$style.sensitivePill, { [$style.sensitivePillActive]: revealAllSensitive }]"
+						@click="revealAllSensitive = !revealAllSensitive"
+					>
+						<i :class="revealAllSensitive ? 'ti ti-eye' : 'ti ti-eye-off'"></i>
+						<span>{{ i18n.ts._portfolio.revealAllSensitive }}</span>
+					</button>
 				</div>
 
 				<!-- Tag filter bar (multi-tag AND) -->
@@ -89,7 +146,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:class="[$style.tagPill, { [$style.tagPillActive]: selectedTags.length === 0 }]"
 						@click="clearFilterTags"
 					>
-						{{ i18n.ts._portfolio.allTags }} ({{ totalUnfilteredCount }})
+						<span>{{ i18n.ts._portfolio.allTags }}</span>
+						<span :class="$style.tagCount">{{ totalUnfilteredCount }}</span>
 					</button>
 					<button
 						v-for="t in tags"
@@ -99,7 +157,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:class="[$style.tagPill, { [$style.tagPillActive]: isTagSelected(t.tag) }]"
 						@click="toggleFilterTag(t.tag)"
 					>
-						#{{ t.tag }} ({{ t.count }})
+						<span>#{{ t.tag }}</span>
+						<span :class="$style.tagCount">{{ t.count }}</span>
 					</button>
 				</div>
 			</div>
@@ -107,18 +166,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkLoading v-if="loading && items.length === 0"/>
 
 			<template v-else>
-				<!-- Pinned works -->
+				<!-- Featured / Pinned Showcase -->
 				<section v-if="pinnedItems.length > 0" :class="$style.section">
-					<h3 :class="$style.sectionTitle">
-						<i class="ti ti-pin"></i>
-						<span>{{ i18n.ts._portfolio.pinnedSection }}</span>
+					<div :class="$style.sectionHeading">
+						<span :class="$style.sectionEyebrow">FEATURED</span>
+						<h3 :class="$style.sectionTitle">{{ i18n.ts._portfolio.pinnedSection }}</h3>
+						<span :class="$style.sectionLine"></span>
 						<span :class="$style.countBadge">{{ pinnedItems.length }}</span>
-					</h3>
-					<div :class="$style.squareGrid">
+					</div>
+					<div :class="$style.featuredGrid">
 						<div
 							v-for="item in pinnedItems"
 							:key="'pin:' + item.id"
-							:class="[$style.card, $style.squareCard, { [$style.cardSelected]: selectedIds.has(item.id) }]"
+							:class="[$style.card, $style.featuredCard, { [$style.cardSelected]: selectedIds.has(item.id) }]"
 							@click="onCardClick(item)"
 						>
 							<div :class="$style.cardMedia">
@@ -146,18 +206,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 								/>
 								<div v-if="isMasked(item)" :class="$style.maskOverlay">
 									<div :class="$style.maskInner">
-										<i class="ti ti-eye-exclamation"></i>
+										<span :class="$style.maskIconCircle"><i class="ti ti-eye-exclamation"></i></span>
 										<div :class="$style.maskTitle">{{ item.note?.cw || i18n.ts._portfolio.sensitiveLabel }}</div>
 										<div :class="$style.maskSub">{{ i18n.ts._portfolio.clickToShow }}</div>
 									</div>
 								</div>
 								<div :class="$style.topLeftBadges">
-									<span :class="$style.badge"><i class="ti ti-pin"></i></span>
-									<span v-if="!isMasked(item) && item.file.isSensitive" :class="$style.badge">NSFW</span>
-									<span v-else-if="!isMasked(item) && item.note?.cw" :class="$style.badge">CW</span>
+									<span :class="[$style.glassBadge, $style.pinBadge]"><i class="ti ti-pin"></i></span>
+									<span v-if="!isMasked(item) && item.file.isSensitive" :class="$style.glassBadge">NSFW</span>
+									<span v-else-if="!isMasked(item) && item.note?.cw" :class="$style.glassBadge">CW</span>
 								</div>
 								<div :class="$style.topRightBadges">
-									<span v-if="item.file.type.startsWith('video/')" :class="$style.badge"><i class="ti ti-player-play"></i></span>
+									<span v-if="item.file.type.startsWith('video/')" :class="$style.glassBadge"><i class="ti ti-player-play"></i></span>
 									<span v-if="manageMode" :class="[$style.checkboxBadge, { [$style.checkboxChecked]: selectedIds.has(item.id) }]">
 										<i v-if="selectedIds.has(item.id)" class="ti ti-check"></i>
 									</span>
@@ -167,7 +227,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 										<span v-for="tg in item.tags.slice(0, 3)" :key="tg" :class="$style.hoverTag">#{{ tg }}</span>
 									</div>
 									<div :class="$style.hoverMeta">
-										<span v-if="item.noteId != null"><i class="ti ti-mood-happy"></i> {{ item.reactionCount }}</span>
+										<span v-if="item.noteId != null" :class="$style.metaItem"><i class="ti ti-mood-happy"></i> {{ item.reactionCount }}</span>
 										<MkTime :time="item.sortDate"/>
 									</div>
 								</div>
@@ -176,16 +236,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</section>
 
-				<!-- Main Grid -->
+				<!-- All Works Gallery -->
 				<section :class="$style.section">
-					<h3 :class="$style.sectionTitle">
-						<i class="ti ti-photo"></i>
-						<span>{{ i18n.ts._portfolio.allItemsSection }}</span>
+					<div :class="$style.sectionHeading">
+						<span :class="$style.sectionEyebrow">WORKS</span>
+						<h3 :class="$style.sectionTitle">{{ i18n.ts._portfolio.allItemsSection }}</h3>
+						<span :class="$style.sectionLine"></span>
 						<span :class="$style.countBadge">{{ totalCount }}</span>
-					</h3>
+					</div>
 
-					<div v-if="items.length === 0" class="_panel" :class="$style.emptyPanel">
-						{{ selectedTags.length > 0 ? i18n.ts._portfolio.emptyFiltered : i18n.ts._portfolio.empty }}
+					<div v-if="items.length === 0" :class="$style.emptyCard">
+						<i class="ti ti-photo" :class="$style.emptyIcon"></i>
+						<div>{{ selectedTags.length > 0 ? i18n.ts._portfolio.emptyFiltered : i18n.ts._portfolio.empty }}</div>
 					</div>
 
 					<div v-else :class="layout === 'masonry' ? $style.masonryGrid : $style.squareGrid">
@@ -224,19 +286,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 								/>
 								<div v-if="isMasked(item)" :class="$style.maskOverlay">
 									<div :class="$style.maskInner">
-										<i class="ti ti-eye-exclamation"></i>
+										<span :class="$style.maskIconCircle"><i class="ti ti-eye-exclamation"></i></span>
 										<div :class="$style.maskTitle">{{ item.note?.cw || i18n.ts._portfolio.sensitiveLabel }}</div>
 										<div :class="$style.maskSub">{{ i18n.ts._portfolio.clickToShow }}</div>
 									</div>
 								</div>
 								<div :class="$style.topLeftBadges">
-									<span v-if="item.isPinned" :class="$style.badge"><i class="ti ti-pin"></i></span>
-									<span v-if="item.isHidden" :class="[$style.badge, $style.hiddenBadge]">{{ i18n.ts._portfolio.hiddenBadge }}</span>
-									<span v-if="!isMasked(item) && item.file.isSensitive" :class="$style.badge">NSFW</span>
-									<span v-else-if="!isMasked(item) && item.note?.cw" :class="$style.badge">CW</span>
+									<span v-if="item.isPinned" :class="[$style.glassBadge, $style.pinBadge]"><i class="ti ti-pin"></i></span>
+									<span v-if="!isMasked(item) && item.file.isSensitive" :class="$style.glassBadge">NSFW</span>
+									<span v-else-if="!isMasked(item) && item.note?.cw" :class="$style.glassBadge">CW</span>
 								</div>
 								<div :class="$style.topRightBadges">
-									<span v-if="item.file.type.startsWith('video/')" :class="$style.badge"><i class="ti ti-player-play"></i></span>
+									<span v-if="item.file.type.startsWith('video/')" :class="$style.glassBadge"><i class="ti ti-player-play"></i></span>
 									<span v-if="manageMode" :class="[$style.checkboxBadge, { [$style.checkboxChecked]: selectedIds.has(item.id) }]">
 										<i v-if="selectedIds.has(item.id)" class="ti ti-check"></i>
 									</span>
@@ -246,7 +307,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 										<span v-for="tg in item.tags.slice(0, 3)" :key="tg" :class="$style.hoverTag">#{{ tg }}</span>
 									</div>
 									<div :class="$style.hoverMeta">
-										<span v-if="item.noteId != null"><i class="ti ti-mood-happy"></i> {{ item.reactionCount }}</span>
+										<span v-if="item.noteId != null" :class="$style.metaItem"><i class="ti ti-mood-happy"></i> {{ item.reactionCount }}</span>
 										<MkTime :time="item.sortDate"/>
 									</div>
 								</div>
@@ -262,32 +323,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</section>
 			</template>
 
-			<!-- Manage Mode Action Bar -->
-			<div v-if="manageMode && isOwner" :class="$style.manageBar">
-				<div :class="$style.manageBarInner">
+			<!-- Floating Glass Manage Dock -->
+			<div v-if="manageMode && isOwner" :class="$style.manageDockWrap">
+				<div :class="$style.manageDock">
 					<div :class="$style.manageBarLeft">
-						<strong>{{ i18n.tsx._portfolio.selectedCount({ count: selectedIds.size }) }}</strong>
-						<MkButton small @click="selectAllLoaded">{{ i18n.ts._portfolio.selectAll }}</MkButton>
-						<MkButton small @click="clearSelection">{{ i18n.ts._portfolio.clearSelection }}</MkButton>
+						<span :class="$style.selectedPill">{{ i18n.tsx._portfolio.selectedCount({ count: selectedIds.size }) }}</span>
+						<MkButton small rounded @click="selectAllLoaded">{{ i18n.ts._portfolio.selectAll }}</MkButton>
+						<MkButton small rounded @click="clearSelection">{{ i18n.ts._portfolio.clearSelection }}</MkButton>
 					</div>
 					<div :class="$style.manageBarRight">
-						<MkButton small primary :disabled="selectedIds.size === 0 || bulkBusy" @click="openBulkTagDialog('add')">
-							<i class="ti ti-tag-plus"></i> {{ i18n.ts._portfolio.bulkAddTag }}
+						<MkButton small rounded primary :disabled="selectedIds.size === 0 || bulkBusy" @click="openBulkTagDialog('add')">
+							<i class="ti ti-tag"></i> {{ i18n.ts._portfolio.bulkAddTag }}
 						</MkButton>
-						<MkButton small :disabled="selectedIds.size === 0 || bulkBusy" @click="openBulkTagDialog('remove')">
-							<i class="ti ti-tag-off"></i> {{ i18n.ts._portfolio.bulkRemoveTag }}
+						<MkButton small rounded :disabled="selectedIds.size === 0 || bulkBusy" @click="openBulkTagDialog('remove')">
+							<i class="ti ti-tags-off"></i> {{ i18n.ts._portfolio.bulkRemoveTag }}
 						</MkButton>
-						<MkButton small :disabled="selectedIds.size === 0 || bulkBusy" @click="bulkUpdate({ isPinned: true })">
+						<MkButton small rounded :disabled="selectedIds.size === 0 || bulkBusy" @click="bulkUpdate({ isPinned: true })">
 							<i class="ti ti-pin"></i> {{ i18n.ts._portfolio.bulkPin }}
 						</MkButton>
-						<MkButton small :disabled="selectedIds.size === 0 || bulkBusy" @click="bulkUpdate({ isPinned: false })">
+						<MkButton small rounded :disabled="selectedIds.size === 0 || bulkBusy" @click="bulkUpdate({ isPinned: false })">
 							<i class="ti ti-pinned-off"></i> {{ i18n.ts._portfolio.bulkUnpin }}
 						</MkButton>
-						<MkButton small :disabled="selectedIds.size === 0 || bulkBusy" @click="bulkUpdate({ isHidden: true })">
-							<i class="ti ti-eye-off"></i> {{ i18n.ts._portfolio.bulkHide }}
-						</MkButton>
-						<MkButton small :disabled="selectedIds.size === 0 || bulkBusy" @click="bulkUpdate({ isHidden: false })">
-							<i class="ti ti-eye"></i> {{ i18n.ts._portfolio.bulkShow }}
+						<MkButton small rounded danger :disabled="selectedIds.size === 0 || bulkBusy" @click="bulkDelete">
+							<i class="ti ti-trash"></i> {{ i18n.ts._portfolio.bulkDelete }}
 						</MkButton>
 					</div>
 				</div>
@@ -342,7 +400,6 @@ const isPortfolioEnabled = computed(() => localPortfolioEnabled.value ?? Boolean
 const sort = ref<PortfolioSort>('newest');
 const layout = ref<PortfolioLayout>('masonry');
 const revealAllSensitive = ref(false);
-const showHidden = ref(false);
 const manageMode = ref(false);
 
 const selectedTags = ref<string[]>(parsePortfolioTagsFromSearch(window.location.search));
@@ -391,7 +448,7 @@ function getAspectStyle(item: PortfolioItem): Record<string, string> | undefined
 	const w = item.file.properties?.width;
 	const h = item.file.properties?.height;
 	if (w && h && w > 0 && h > 0) {
-		const clampedRatio = Math.min(Math.max(w / h, 0.5), 2.2);
+		const clampedRatio = Math.min(Math.max(w / h, 0.52), 2.1);
 		return { aspectRatio: `${clampedRatio}` };
 	}
 	return { aspectRatio: '1 / 1' };
@@ -421,8 +478,6 @@ async function fetchAll(reset = true): Promise<void> {
 		loadingMore.value = true;
 	}
 
-	const includeHiddenFlag = isOwner.value && (showHidden.value || manageMode.value);
-
 	try {
 		if (reset) {
 			const [mainRes, pinnedRes, tagRes] = await Promise.all([
@@ -430,7 +485,7 @@ async function fetchAll(reset = true): Promise<void> {
 					userId: props.user.id,
 					tags: selectedTags.value.length > 0 ? selectedTags.value : undefined,
 					sort: sort.value,
-					includeHidden: includeHiddenFlag,
+					includeHidden: false,
 					limit: PAGE_LIMIT,
 					offset: 0,
 				}),
@@ -444,7 +499,7 @@ async function fetchAll(reset = true): Promise<void> {
 				}),
 				misskeyApi('users/portfolio/tags', {
 					userId: props.user.id,
-					includeHidden: includeHiddenFlag,
+					includeHidden: false,
 				}),
 			]);
 
@@ -460,7 +515,7 @@ async function fetchAll(reset = true): Promise<void> {
 				userId: props.user.id,
 				tags: selectedTags.value.length > 0 ? selectedTags.value : undefined,
 				sort: sort.value,
-				includeHidden: includeHiddenFlag,
+				includeHidden: false,
 				limit: PAGE_LIMIT,
 				offset: items.value.length,
 			});
@@ -502,7 +557,6 @@ function toggleManageMode(): void {
 	if (!manageMode.value) {
 		selectedIds.value = new Set();
 	}
-	void fetchAll(true);
 }
 
 function selectAllLoaded(): void {
@@ -561,6 +615,15 @@ async function openDetailModal(item: PortfolioItem): Promise<void> {
 			itemUpdated: (updated: PortfolioItem) => {
 				items.value = items.value.map(i => i.id === updated.id ? updated : i);
 				pinnedItems.value = pinnedItems.value.map(i => i.id === updated.id ? updated : i);
+				void fetchRecentTags();
+				void fetchAll(true);
+			},
+			itemDeleted: (deletedId: string) => {
+				items.value = items.value.filter(i => i.id !== deletedId);
+				pinnedItems.value = pinnedItems.value.filter(i => i.id !== deletedId);
+				const nextSelected = new Set(selectedIds.value);
+				nextSelected.delete(deletedId);
+				selectedIds.value = nextSelected;
 				void fetchRecentTags();
 				void fetchAll(true);
 			},
@@ -629,7 +692,6 @@ async function openBulkTagDialog(mode: 'add' | 'remove'): Promise<void> {
 }
 
 async function bulkUpdate(patch: {
-	isHidden?: boolean;
 	isPinned?: boolean;
 	addTags?: string[];
 	removeTags?: string[];
@@ -648,6 +710,30 @@ async function bulkUpdate(patch: {
 			? i18n.ts._portfolio.pinnedLimitError
 			: (err?.message ?? String(err));
 		os.alert({ type: 'error', text: msg });
+	} finally {
+		bulkBusy.value = false;
+	}
+}
+
+async function bulkDelete(): Promise<void> {
+	if (selectedIds.value.size === 0 || bulkBusy.value) return;
+	const idsToDelete = Array.from(selectedIds.value);
+	const { canceled } = await os.confirm({
+		type: 'warning',
+		text: i18n.tsx._portfolio.deleteConfirm({ count: idsToDelete.length }),
+	});
+	if (canceled) return;
+
+	bulkBusy.value = true;
+	try {
+		await misskeyApi('i/portfolio/delete-items', {
+			itemIds: idsToDelete,
+		});
+		selectedIds.value = new Set();
+		os.success();
+		await Promise.all([fetchRecentTags(), fetchAll(true)]);
+	} catch (err: any) {
+		os.alert({ type: 'error', text: err?.message ?? String(err) });
 	} finally {
 		bulkBusy.value = false;
 	}
@@ -686,7 +772,7 @@ async function enablePortfolio(withImport: boolean): Promise<void> {
 	}
 }
 
-watch([sort, showHidden], () => {
+watch(sort, () => {
 	void fetchAll(true);
 });
 
@@ -708,12 +794,16 @@ onMounted(() => {
 .root {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
-	padding-bottom: 72px;
+	gap: 22px;
+	padding-bottom: 92px;
 }
 
-.disabledPanel {
-	padding: 36px 20px;
+/* ---------- Disabled Onboarding ---------- */
+.disabledCard {
+	padding: 48px 24px;
+	border-radius: 18px;
+	border: solid 1px var(--MI_THEME-divider);
+	background: linear-gradient(155deg, var(--MI_THEME-panel) 0%, var(--MI_THEME-bg) 100%);
 	text-align: center;
 	display: flex;
 	flex-direction: column;
@@ -721,22 +811,36 @@ onMounted(() => {
 	gap: 12px;
 }
 
-.disabledIcon {
-	font-size: 2.2em;
+.disabledEyebrow {
+	font-size: 0.72em;
+	font-weight: 800;
+	letter-spacing: 0.22em;
 	color: var(--MI_THEME-accent);
 }
 
+.disabledIcon {
+	width: 56px;
+	height: 56px;
+	border-radius: 16px;
+	background: var(--MI_THEME-accentedBg);
+	color: var(--MI_THEME-accent);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 1.8em;
+}
+
 .disabledTitle {
-	margin: 0;
-	font-size: 1.15em;
+	margin: 4px 0 0;
+	font-size: 1.2em;
 }
 
 .disabledDesc {
 	margin: 0;
-	max-width: 520px;
+	max-width: 540px;
 	font-size: 0.92em;
-	line-height: 1.6;
-	opacity: 0.8;
+	line-height: 1.7;
+	opacity: 0.78;
 }
 
 .disabledActions {
@@ -744,17 +848,141 @@ onMounted(() => {
 	flex-wrap: wrap;
 	justify-content: center;
 	gap: 10px;
-	margin-top: 4px;
+	margin-top: 8px;
 }
 
-.controlsPanel {
-	padding: 12px;
+/* ---------- Hero Header ---------- */
+.hero {
+	position: relative;
+	border-radius: 18px;
+	overflow: hidden;
+	border: solid 1px var(--MI_THEME-divider);
+	background: linear-gradient(135deg, var(--MI_THEME-panel) 0%, var(--MI_THEME-accentedBg) 100%);
+	box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
+}
+
+.heroBg {
+	position: absolute;
+	inset: -16px;
+	background-size: cover;
+	background-position: center;
+	filter: blur(22px) saturate(1.2);
+	opacity: 0.32;
+	pointer-events: none;
+}
+
+.heroShade {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(115deg, var(--MI_THEME-panel) 18%, transparent 100%);
+	opacity: 0.85;
+	pointer-events: none;
+}
+
+.heroInner {
+	position: relative;
+	z-index: 1;
+	padding: 22px 24px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 16px;
+
+	@media (max-width: 640px) {
+		padding: 18px 16px;
+	}
+}
+
+.heroIdentity {
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
+	gap: 6px;
+	min-width: 0;
 }
 
-.controlsRow {
+.heroEyebrow {
+	font-size: 0.72em;
+	font-weight: 800;
+	letter-spacing: 0.24em;
+	color: var(--MI_THEME-accent);
+}
+
+.heroTitleRow {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+}
+
+.heroTitle {
+	margin: 0;
+	font-size: 1.45em;
+	font-weight: 800;
+	letter-spacing: -0.01em;
+	line-height: 1.2;
+}
+
+.heroStats {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.statPill {
+	padding: 3px 10px;
+	border-radius: 999px;
+	font-size: 0.78em;
+	font-weight: 700;
+	background: var(--MI_THEME-bg);
+	border: solid 1px var(--MI_THEME-divider);
+	opacity: 0.88;
+}
+
+.heroActions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.actionPill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 7px 14px;
+	border-radius: 999px;
+	font-size: 0.84em;
+	font-weight: 600;
+	background: var(--MI_THEME-panel);
+	border: solid 1px var(--MI_THEME-divider);
+	color: var(--MI_THEME-fg);
+	transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+
+	&:hover {
+		transform: translateY(-1px);
+		border-color: var(--MI_THEME-accent);
+	}
+
+	&.actionPillAccent {
+		background: var(--MI_THEME-accent);
+		border-color: var(--MI_THEME-accent);
+		color: var(--MI_THEME-fgOnAccent);
+	}
+}
+
+/* ---------- Minimal Gallery Toolbar ---------- */
+.toolbar {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 12px 16px;
+	border-radius: 16px;
+	background: var(--MI_THEME-panel);
+	border: solid 1px var(--MI_THEME-divider);
+}
+
+.toolbarRow {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -762,163 +990,265 @@ onMounted(() => {
 	gap: 10px;
 }
 
-.controlsLeft,
-.controlsRight {
+.toolbarGroup {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
+	gap: 10px;
 }
 
-.select {
-	padding: 6px 10px;
-	border-radius: var(--MI-radius-sm);
-	border: solid 1px var(--MI_THEME-divider);
+.pillSegment {
+	display: inline-flex;
+	padding: 3px;
+	border-radius: 999px;
 	background: var(--MI_THEME-bg);
+	border: solid 1px var(--MI_THEME-divider);
+}
+
+.pillSegBtn {
+	padding: 5px 13px;
+	border-radius: 999px;
+	font-size: 0.82em;
+	font-weight: 600;
 	color: var(--MI_THEME-fg);
-	font-size: 0.88em;
-}
+	opacity: 0.72;
+	transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease;
 
-.segmented {
-	display: inline-flex;
-	padding: 2px;
-	border-radius: var(--MI-radius-sm);
-	border: solid 1px var(--MI_THEME-divider);
-	background: var(--MI_THEME-bg);
-}
+	&:hover {
+		opacity: 1;
+	}
 
-.segBtn {
-	padding: 4px 10px;
-	border-radius: calc(var(--MI-radius-sm) - 2px);
-	font-size: 0.85em;
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
+	&.pillIconBtn {
+		padding: 5px 10px;
+		font-size: 0.95em;
+	}
 
-	&.segActive {
+	&.pillSegActive {
 		background: var(--MI_THEME-accent);
 		color: var(--MI_THEME-fgOnAccent);
+		opacity: 1;
 	}
 }
 
-.toggleLabel {
+.sensitivePill {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	padding: 5px 10px;
-	border-radius: var(--MI-radius-sm);
-	border: solid 1px var(--MI_THEME-divider);
+	padding: 6px 14px;
+	border-radius: 999px;
+	font-size: 0.82em;
+	font-weight: 600;
 	background: var(--MI_THEME-bg);
-	font-size: 0.85em;
-	cursor: pointer;
-	user-select: none;
+	border: solid 1px var(--MI_THEME-divider);
+	color: var(--MI_THEME-fg);
+	transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+
+	&:hover {
+		border-color: var(--MI_THEME-accent);
+	}
+
+	&.sensitivePillActive {
+		background: var(--MI_THEME-accentedBg);
+		border-color: var(--MI_THEME-accent);
+		color: var(--MI_THEME-accent);
+	}
 }
 
 .tagBar {
 	display: flex;
 	flex-wrap: nowrap;
 	overflow-x: auto;
-	gap: 6px;
-	padding-top: 8px;
+	gap: 7px;
+	padding-top: 10px;
 	border-top: solid 1px var(--MI_THEME-divider);
+	scrollbar-width: none;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
 }
 
 .tagPill {
-	padding: 4px 11px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 13px;
 	border-radius: 999px;
-	font-size: 0.84em;
+	font-size: 0.83em;
+	font-weight: 600;
 	white-space: nowrap;
 	border: solid 1px var(--MI_THEME-divider);
 	background: var(--MI_THEME-bg);
+	color: var(--MI_THEME-fg);
+	transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
 
 	&:hover {
 		border-color: var(--MI_THEME-accent);
+		transform: translateY(-1px);
 	}
 
 	&.tagPillActive {
 		background: var(--MI_THEME-accent);
 		border-color: var(--MI_THEME-accent);
 		color: var(--MI_THEME-fgOnAccent);
+
+		.tagCount {
+			background: rgba(255, 255, 255, 0.22);
+			color: inherit;
+		}
 	}
 }
 
+.tagCount {
+	font-size: 0.84em;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--MI_THEME-X4);
+	opacity: 0.85;
+	font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Section Headings ---------- */
 .section {
 	display: flex;
 	flex-direction: column;
+	gap: 14px;
+}
+
+.sectionHeading {
+	display: flex;
+	align-items: center;
 	gap: 10px;
+}
+
+.sectionEyebrow {
+	font-size: 0.7em;
+	font-weight: 800;
+	letter-spacing: 0.2em;
+	color: var(--MI_THEME-accent);
 }
 
 .sectionTitle {
 	margin: 0;
-	font-size: 0.92em;
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	opacity: 0.85;
+	font-size: 0.96em;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+.sectionLine {
+	flex: 1 1 auto;
+	height: 1px;
+	background: var(--MI_THEME-divider);
 }
 
 .countBadge {
-	padding: 1px 7px;
+	padding: 2px 9px;
 	border-radius: 999px;
-	font-size: 0.85em;
+	font-size: 0.78em;
+	font-weight: 700;
 	background: var(--MI_THEME-panel);
 	border: solid 1px var(--MI_THEME-divider);
+	font-variant-numeric: tabular-nums;
 }
 
-.emptyPanel {
-	padding: 36px 16px;
+.emptyCard {
+	padding: 52px 20px;
+	border-radius: 16px;
+	border: dashed 1px var(--MI_THEME-divider);
+	background: var(--MI_THEME-panel);
 	text-align: center;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
 	font-size: 0.92em;
 	opacity: 0.75;
 }
 
+.emptyIcon {
+	font-size: 2em;
+	opacity: 0.6;
+}
+
+/* ---------- Grids ---------- */
+.featuredGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	gap: 14px;
+
+	@media (max-width: 640px) {
+		grid-template-columns: repeat(2, 1fr);
+		gap: 10px;
+	}
+}
+
 .masonryGrid {
 	column-count: 2;
-	column-gap: 12px;
+	column-gap: 14px;
 
 	@media (min-width: 640px) {
 		column-count: 3;
 	}
 
-	@media (min-width: 1000px) {
+	@media (min-width: 1020px) {
 		column-count: 4;
 	}
 }
 
 .squareGrid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-	gap: 12px;
+	grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+	gap: 14px;
 
 	@media (min-width: 640px) {
-		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 	}
 }
 
+/* ---------- Artwork Cards ---------- */
 .card {
 	position: relative;
-	border-radius: var(--MI-radius-sm);
+	border-radius: 14px;
 	overflow: clip;
 	background: var(--MI_THEME-panel);
 	border: solid 1px var(--MI_THEME-divider);
 	cursor: pointer;
+	transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.2s ease;
 
 	&.masonryCard {
 		break-inside: avoid;
-		margin-bottom: 12px;
+		margin-bottom: 14px;
 	}
 
 	&.squareCard .cardMedia {
 		aspect-ratio: 1 / 1;
 	}
 
-	&.cardSelected {
+	&.featuredCard {
 		border-color: var(--MI_THEME-accent);
-		box-shadow: 0 0 0 2px var(--MI_THEME-accent);
+		box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+
+		.cardMedia {
+			aspect-ratio: 4 / 3;
+		}
 	}
 
-	&:hover .hoverFooter {
-		opacity: 1;
+	&.cardSelected {
+		border-color: var(--MI_THEME-accent);
+		box-shadow: 0 0 0 3px var(--MI_THEME-accent);
+	}
+
+	&:hover {
+		transform: translateY(-3px);
+		box-shadow: 0 14px 30px rgba(0, 0, 0, 0.2);
+
+		.thumbImg:not(.blurred) {
+			transform: scale(1.045);
+		}
+
+		.hoverFooter {
+			opacity: 1;
+		}
 	}
 }
 
@@ -934,10 +1264,11 @@ onMounted(() => {
 	height: 100%;
 	object-fit: cover;
 	display: block;
+	transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 
 	&.blurred {
-		filter: blur(18px);
-		transform: scale(1.12);
+		filter: blur(22px) saturate(1.1);
+		transform: scale(1.14);
 	}
 }
 
@@ -950,12 +1281,12 @@ onMounted(() => {
 .maskOverlay {
 	position: absolute;
 	inset: 0;
-	background: rgba(0, 0, 0, 0.52);
-	backdrop-filter: blur(6px);
+	background: rgba(10, 12, 18, 0.56);
+	backdrop-filter: blur(10px);
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	padding: 10px;
+	padding: 12px;
 	text-align: center;
 	color: #fff;
 }
@@ -964,7 +1295,19 @@ onMounted(() => {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 4px;
+	gap: 6px;
+}
+
+.maskIconCircle {
+	width: 38px;
+	height: 38px;
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.14);
+	border: solid 1px rgba(255, 255, 255, 0.22);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 1.15em;
 }
 
 .maskTitle {
@@ -974,57 +1317,61 @@ onMounted(() => {
 }
 
 .maskSub {
-	font-size: 0.78em;
-	opacity: 0.85;
+	font-size: 0.76em;
+	opacity: 0.82;
 }
 
 .topLeftBadges {
 	position: absolute;
-	top: 8px;
-	left: 8px;
+	top: 10px;
+	left: 10px;
 	display: flex;
 	flex-wrap: wrap;
-	gap: 4px;
+	gap: 5px;
 	z-index: 2;
 }
 
 .topRightBadges {
 	position: absolute;
-	top: 8px;
-	right: 8px;
+	top: 10px;
+	right: 10px;
 	display: flex;
 	align-items: center;
-	gap: 4px;
+	gap: 5px;
 	z-index: 2;
 }
 
-.badge {
-	padding: 2px 6px;
-	border-radius: 6px;
-	background: rgba(0, 0, 0, 0.65);
+.glassBadge {
+	padding: 3px 8px;
+	border-radius: 999px;
+	background: rgba(12, 14, 22, 0.62);
+	backdrop-filter: blur(8px);
+	border: solid 1px rgba(255, 255, 255, 0.18);
 	color: #fff;
-	font-size: 0.75em;
-	font-weight: 600;
+	font-size: 0.72em;
+	font-weight: 700;
+	letter-spacing: 0.04em;
 	display: inline-flex;
 	align-items: center;
-	gap: 2px;
+	gap: 3px;
 }
 
-.hiddenBadge {
-	color: #fcd34d;
+.pinBadge {
+	color: #fde68a;
 }
 
 .checkboxBadge {
-	width: 22px;
-	height: 22px;
-	border-radius: 6px;
-	border: solid 2px #fff;
-	background: rgba(0, 0, 0, 0.5);
+	width: 24px;
+	height: 24px;
+	border-radius: 999px;
+	border: solid 2px rgba(255, 255, 255, 0.9);
+	background: rgba(12, 14, 22, 0.55);
+	backdrop-filter: blur(6px);
 	color: #fff;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 0.8em;
+	font-size: 0.82em;
 
 	&.checkboxChecked {
 		background: var(--MI_THEME-accent);
@@ -1038,15 +1385,15 @@ onMounted(() => {
 	left: 0;
 	right: 0;
 	bottom: 0;
-	padding: 20px 10px 8px;
-	background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0));
+	padding: 32px 12px 10px;
+	background: linear-gradient(to top, rgba(8, 10, 16, 0.9) 0%, rgba(8, 10, 16, 0.45) 55%, rgba(8, 10, 16, 0) 100%);
 	color: #fff;
 	font-size: 0.78em;
 	opacity: 0;
-	transition: opacity 0.16s ease;
+	transition: opacity 0.22s ease;
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 6px;
 	z-index: 1;
 }
 
@@ -1057,9 +1404,12 @@ onMounted(() => {
 }
 
 .hoverTag {
-	padding: 1px 6px;
+	padding: 2px 8px;
 	border-radius: 999px;
-	background: rgba(255, 255, 255, 0.22);
+	background: rgba(255, 255, 255, 0.18);
+	backdrop-filter: blur(6px);
+	border: solid 1px rgba(255, 255, 255, 0.14);
+	font-weight: 600;
 }
 
 .hoverMeta {
@@ -1069,27 +1419,40 @@ onMounted(() => {
 	opacity: 0.9;
 }
 
+.metaItem {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-weight: 600;
+}
+
 .loadMoreWrap {
 	display: flex;
 	justify-content: center;
-	padding-top: 8px;
+	padding-top: 10px;
 }
 
-.manageBar {
+/* ---------- Floating Glass Manage Dock ---------- */
+.manageDockWrap {
 	position: fixed;
 	left: 0;
 	right: 0;
-	bottom: 0;
+	bottom: 16px;
 	z-index: 2000;
-	background: var(--MI_THEME-panel);
-	border-top: solid 1px var(--MI_THEME-divider);
-	padding: 10px 16px;
-	box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.18);
+	padding: 0 16px;
+	pointer-events: none;
 }
 
-.manageBarInner {
-	max-width: 1180px;
+.manageDock {
+	pointer-events: auto;
+	max-width: 1080px;
 	margin: 0 auto;
+	padding: 12px 16px;
+	border-radius: 18px;
+	background: var(--MI_THEME-acrylicPanel);
+	backdrop-filter: var(--MI-blur, blur(18px));
+	border: solid 1px var(--MI_THEME-divider);
+	box-shadow: 0 14px 40px rgba(0, 0, 0, 0.3);
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -1104,5 +1467,14 @@ onMounted(() => {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px;
+}
+
+.selectedPill {
+	padding: 4px 10px;
+	border-radius: 999px;
+	background: var(--MI_THEME-accentedBg);
+	color: var(--MI_THEME-accent);
+	font-weight: 700;
+	font-size: 0.9em;
 }
 </style>

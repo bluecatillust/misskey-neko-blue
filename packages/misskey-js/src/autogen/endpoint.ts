@@ -441,6 +441,8 @@ import type {
 	IMediaRankingResponse,
 	IPortfolioAddFilesRequest,
 	IPortfolioAddFilesResponse,
+	IPortfolioDeleteItemsRequest,
+	IPortfolioDeleteItemsResponse,
 	IPortfolioImportRequest,
 	IPortfolioImportResponse,
 	IPortfolioRecentTagsRequest,
@@ -979,6 +981,7 @@ export type Endpoints = {
 	'i/import-user-lists': { req: IImportUserListsRequest; res: EmptyResponse };
 	'i/media-ranking': { req: IMediaRankingRequest; res: IMediaRankingResponse };
 	'i/portfolio/add-files': { req: IPortfolioAddFilesRequest; res: IPortfolioAddFilesResponse };
+	'i/portfolio/delete-items': { req: IPortfolioDeleteItemsRequest; res: IPortfolioDeleteItemsResponse };
 	'i/portfolio/import': { req: IPortfolioImportRequest; res: IPortfolioImportResponse };
 	'i/portfolio/recent-tags': { req: IPortfolioRecentTagsRequest; res: IPortfolioRecentTagsResponse };
 	'i/portfolio/update-items': { req: IPortfolioUpdateItemsRequest; res: IPortfolioUpdateItemsResponse };

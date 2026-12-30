@@ -115,7 +115,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkTip k="postFormUploader">
 			{{ i18n.ts._postForm.uploaderTip }}
 		</MkTip>
-		<MkUploaderItems :inert="submitting || posting" :items="uploader.items.value" :showKeepOpen="!submitting && !posting" @showMenu="(item, ev) => showPerUploadItemMenu(item, ev)" @showMenuViaContextmenu="(item, ev) => showPerUploadItemMenuViaContextmenu(item, ev)"/>
+		<MkUploaderItems
+			:inert="submitting || posting"
+			:items="uploader.items.value"
+			:showKeepOpen="!submitting && !posting"
+			:portfolioEnabled="portfolioAvailable && addToPortfolio"
+			:portfolioOverrides="portfolioUploaderOverrides"
+			@showMenu="(item, ev) => showPerUploadItemMenu(item, ev)"
+			@showMenuViaContextmenu="(item, ev) => showPerUploadItemMenuViaContextmenu(item, ev)"
+			@togglePortfolioExclude="toggleUploaderPortfolioExclude"
+			@editPortfolioTags="editUploaderPortfolioTags"
+		/>
 	</div>
 	<MkPollEditor v-if="poll" v-model="poll" :inert="submitting || posting" @destroyed="poll = null"/>
 	<MkNotePreview v-if="showPreview" :class="$style.preview" :text="text" :files="files" :poll="poll ?? undefined" :useCw="useCw" :cw="cw" :user="postAccount ?? $i"/>
@@ -267,58 +277,12 @@ let hashtagAutocomplete: Autocomplete | null = null;
 
 const submitting = ref(false);
 const hasVideoAttachment = computed(() => uploader.items.value.some(item => isVideoFile(item.file)) || files.value.some(file => file.type.startsWith('video/')));
-const hasPortfolioMediaAttachment = computed(() =>
-	files.value.some(file => isPortfolioMediaFile(file)) ||
-	uploader.items.value.some(item => item.file.type.startsWith('image/') || isVideoFile(item.file)),
-);
 const addToPortfolio = ref(true);
 const portfolioTags = ref<string[]>([]);
 const portfolioFileOverrides = ref<Record<string, PostFormPortfolioFileOverride>>({});
+const portfolioUploaderOverrides = ref<Record<string, PostFormPortfolioFileOverride>>({});
 const portfolioRecentTags = ref<string[]>([]);
 let portfolioRecentTagsLoaded = false;
-
-const portfolioAvailable = computed(() => {
-	if (props.mock) return false;
-	if (postAccount.value != null) return false;
-	if (!$i.portfolioEnabled) return false;
-	if (targetChannel.value != null) return false;
-	if (replyTargetNote.value != null) return false;
-	if (localOnly.value) return false;
-	const visOk = visibility.value === 'public' || (Boolean($i.portfolioIncludeHome) && visibility.value === 'home');
-	if (!visOk) return false;
-	return hasPortfolioMediaAttachment.value;
-});
-
-const portfolioStatusText = computed(() => {
-	if (!addToPortfolio.value) {
-		return i18n.ts._portfolio.postFormStatusOff;
-	}
-	const mediaFiles = files.value.filter(file => isPortfolioMediaFile(file));
-	const excludedCount = mediaFiles.filter(file => portfolioFileOverrides.value[file.id]?.exclude).length;
-	const targetCount = Math.max(mediaFiles.length - excludedCount, 0);
-	if (excludedCount > 0) {
-		return i18n.tsx._portfolio.postFormStatusPartial({ count: targetCount, excluded: excludedCount });
-	}
-	return i18n.tsx._portfolio.postFormStatusAll({ count: Math.max(mediaFiles.length, uploader.items.value.length) });
-});
-
-function loadPortfolioRecentTagsIfNeeded() {
-	if (portfolioAvailable.value && !portfolioRecentTagsLoaded) {
-		portfolioRecentTagsLoaded = true;
-		misskeyApi('i/portfolio/recent-tags', { limit: 5 }).then(tags => {
-			portfolioRecentTags.value = tags;
-		}).catch(() => {
-			portfolioRecentTagsLoaded = false;
-		});
-	}
-}
-
-watch(portfolioAvailable, () => {
-	loadPortfolioRecentTagsIfNeeded();
-});
-onMounted(() => {
-	loadPortfolioRecentTagsIfNeeded();
-});
 let formDisposed = false;
 
 function onPostingBeforeUnload(ev: BeforeUnloadEvent) {
@@ -340,7 +304,24 @@ onUnmounted(() => {
 	uploader.dispose();
 });
 
+function transferUploaderPortfolioOverride(item: UploaderItem) {
+	const uploaded = item.uploaded;
+	const ov = portfolioUploaderOverrides.value[item.id];
+	if (uploaded != null && ov != null) {
+		portfolioFileOverrides.value = {
+			...portfolioFileOverrides.value,
+			[uploaded.id]: ov,
+		};
+	}
+	if (item.id in portfolioUploaderOverrides.value) {
+		const next = { ...portfolioUploaderOverrides.value };
+		delete next[item.id];
+		portfolioUploaderOverrides.value = next;
+	}
+}
+
 uploader.events.on('itemUploaded', ctx => {
+	transferUploaderPortfolioOverride(ctx.item);
 	files.value.push(ctx.item.uploaded!);
 	uploader.removeItem(ctx.item);
 });
@@ -849,6 +830,7 @@ function clear(options: { resetHashtags?: boolean } = {}) {
 	addToPortfolio.value = true;
 	portfolioTags.value = [];
 	portfolioFileOverrides.value = {};
+	portfolioUploaderOverrides.value = {};
 	uploader.reset();
 }
 
@@ -1082,6 +1064,7 @@ async function uploadFiles() {
 	if (formDisposed) throw new Error('Post form closed');
 
 	for (const uploadedItem of uploader.items.value.filter(x => x.uploaded != null)) {
+		transferUploaderPortfolioOverride(uploadedItem);
 		files.value.push(uploadedItem.uploaded!);
 		uploader.removeItem(uploadedItem);
 	}
@@ -1426,6 +1409,58 @@ function showActions(ev: PointerEvent) {
 
 const postAccount = ref<Misskey.entities.UserDetailed | null>(null);
 
+const hasPortfolioMediaAttachment = computed(() =>
+	files.value.some(file => isPortfolioMediaFile(file)) ||
+	uploader.items.value.some(item => item.file.type.startsWith('image/') || isVideoFile(item.file)),
+);
+
+const portfolioAvailable = computed(() => {
+	if (props.mock) return false;
+	if (postAccount.value != null) return false;
+	if (!$i.portfolioEnabled) return false;
+	if (targetChannel.value != null) return false;
+	if (replyTargetNote.value != null) return false;
+	if (localOnly.value) return false;
+	const visOk = visibility.value === 'public' || (Boolean($i.portfolioIncludeHome) && visibility.value === 'home');
+	if (!visOk) return false;
+	return hasPortfolioMediaAttachment.value;
+});
+
+const portfolioStatusText = computed(() => {
+	if (!addToPortfolio.value) {
+		return i18n.ts._portfolio.postFormStatusOff;
+	}
+	const mediaFiles = files.value.filter(file => isPortfolioMediaFile(file));
+	const uploaderMediaItems = uploader.items.value.filter(item => item.file.type.startsWith('image/') || isVideoFile(item.file));
+	const excludedFilesCount = mediaFiles.filter(file => portfolioFileOverrides.value[file.id]?.exclude).length;
+	const excludedUploaderCount = uploaderMediaItems.filter(item => portfolioUploaderOverrides.value[item.id]?.exclude).length;
+	const totalMediaCount = mediaFiles.length + uploaderMediaItems.length;
+	const excludedCount = excludedFilesCount + excludedUploaderCount;
+	const targetCount = Math.max(totalMediaCount - excludedCount, 0);
+	if (excludedCount > 0) {
+		return i18n.tsx._portfolio.postFormStatusPartial({ count: targetCount, excluded: excludedCount });
+	}
+	return i18n.tsx._portfolio.postFormStatusAll({ count: totalMediaCount });
+});
+
+function loadPortfolioRecentTagsIfNeeded() {
+	if (portfolioAvailable.value && !portfolioRecentTagsLoaded) {
+		portfolioRecentTagsLoaded = true;
+		misskeyApi('i/portfolio/recent-tags', { limit: 5 }).then(tags => {
+			portfolioRecentTags.value = tags;
+		}).catch(() => {
+			portfolioRecentTagsLoaded = false;
+		});
+	}
+}
+
+watch(portfolioAvailable, () => {
+	loadPortfolioRecentTagsIfNeeded();
+});
+onMounted(() => {
+	loadPortfolioRecentTagsIfNeeded();
+});
+
 async function openAccountMenu(ev: PointerEvent) {
 	if (props.mock) return;
 
@@ -1508,13 +1543,71 @@ async function openAccountMenu(ev: PointerEvent) {
 	}, { type: 'divider' }, ...items], (ev.currentTarget ?? ev.target ?? undefined) as HTMLElement | undefined);
 }
 
+function toggleUploaderPortfolioExclude(item: UploaderItem) {
+	const current = portfolioUploaderOverrides.value[item.id] ?? {};
+	portfolioUploaderOverrides.value = {
+		...portfolioUploaderOverrides.value,
+		[item.id]: {
+			...current,
+			exclude: !current.exclude,
+		},
+	};
+}
+
+async function editUploaderPortfolioTags(item: UploaderItem) {
+	const current = portfolioUploaderOverrides.value[item.id] ?? {};
+	const { dispose } = await os.popupAsyncWithDialog(
+		import('@/components/MkPortfolioTagDialog.vue').then(x => x.default),
+		{
+			title: i18n.ts._portfolio.perFileTagsTitle,
+			caption: i18n.ts._portfolio.perFileTagsCaption,
+			initialTags: current.tags ?? [],
+			recentTags: portfolioRecentTags.value,
+		},
+		{
+			done: (nextTags: string[]) => {
+				portfolioUploaderOverrides.value = {
+					...portfolioUploaderOverrides.value,
+					[item.id]: {
+						...current,
+						tags: nextTags,
+					},
+				};
+			},
+			closed: () => dispose(),
+		},
+	);
+}
+
+function buildPerUploadItemMenu(item: UploaderItem): MenuItem[] {
+	const menu = [...uploader.getMenu(item)];
+	if (portfolioAvailable.value && addToPortfolio.value && (item.file.type.startsWith('image/') || isVideoFile(item.file))) {
+		const current = portfolioUploaderOverrides.value[item.id] ?? {};
+		const isExcluded = Boolean(current.exclude);
+		menu.push(
+			{ type: 'divider' },
+			{
+				text: isExcluded ? i18n.ts._portfolio.includeInPortfolio : i18n.ts._portfolio.excludeFromPortfolio,
+				icon: isExcluded ? 'ti ti-layout-collage' : 'ti ti-eye-off',
+				action: () => { toggleUploaderPortfolioExclude(item); },
+			},
+			{
+				text: i18n.ts._portfolio.setPortfolioTags,
+				icon: 'ti ti-tags',
+				action: () => { void editUploaderPortfolioTags(item); },
+			},
+		);
+	}
+	return menu;
+}
+
 function showPerUploadItemMenu(item: UploaderItem, ev: PointerEvent) {
-	const menu = uploader.getMenu(item);
+	const menu = buildPerUploadItemMenu(item);
 	os.popupMenu(menu, ev.currentTarget ?? ev.target);
 }
 
 function showPerUploadItemMenuViaContextmenu(item: UploaderItem, ev: PointerEvent) {
-	const menu = uploader.getMenu(item);
+	const menu = buildPerUploadItemMenu(item);
 	os.contextMenu(menu, ev);
 }
 

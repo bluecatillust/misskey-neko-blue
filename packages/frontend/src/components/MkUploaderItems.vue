@@ -40,6 +40,37 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span v-if="displayItem.item.preprocessing" role="status">{{ displayItem.item.videoMode === 'compatible' ? i18n.ts._uploader.videoProcessing : i18n.ts.preprocessing }}<span v-if="displayItem.item.preprocessProgress != null"> {{ Math.floor(displayItem.item.preprocessProgress * 100) }}%</span><MkLoading inline em style="margin-left: 0.5em;"/></span>
 				</div>
 				<div v-if="displayItem.item.preprocessError" role="alert">{{ displayItem.item.preprocessError }}</div>
+				<div
+					v-if="props.portfolioEnabled && isPortfolioMediaItem(displayItem.item)"
+					:class="$style.portfolioRow"
+					@click.stop
+				>
+					<label :class="$style.portfolioCheck">
+						<input
+							type="checkbox"
+							:checked="!props.portfolioOverrides?.[displayItem.item.id]?.exclude"
+							@change="emit('togglePortfolioExclude', displayItem.item)"
+						/>
+						<span>{{ i18n.ts._portfolio.title }}</span>
+					</label>
+					<button
+						v-if="!props.portfolioOverrides?.[displayItem.item.id]?.exclude"
+						type="button"
+						class="_button"
+						:class="$style.portfolioTagBtn"
+						@click="emit('editPortfolioTags', displayItem.item)"
+					>
+						<i class="ti ti-tags"></i>
+						<span>{{ i18n.ts._portfolio.setPortfolioTags }}</span>
+					</button>
+					<span
+						v-for="tag in (!props.portfolioOverrides?.[displayItem.item.id]?.exclude ? (props.portfolioOverrides?.[displayItem.item.id]?.tags ?? []) : [])"
+						:key="tag"
+						:class="$style.portfolioTagChip"
+					>
+						#{{ tag }}
+					</span>
+				</div>
 			</div>
 			<div :class="$style.itemIconWrapper">
 				<MkSystemIcon v-if="displayItem.item.uploading" :class="$style.itemIcon" type="waiting"/>
@@ -66,10 +97,21 @@ import * as os from '@/os.js';
 import type { Content } from '@/components/MkLightbox.item.vue';
 import { formatMediaEffectTooltip } from '@/utility/media-effect.js';
 
+export type UploaderItemPortfolioOverride = {
+	exclude?: boolean;
+	tags?: string[];
+};
+
 const props = withDefaults(defineProps<{
 	items: UploaderItem[];
 	showKeepOpen?: boolean;
-}>(), { showKeepOpen: true });
+	portfolioEnabled?: boolean;
+	portfolioOverrides?: Record<string, UploaderItemPortfolioOverride>;
+}>(), { showKeepOpen: true, portfolioEnabled: false });
+
+function isPortfolioMediaItem(item: UploaderItem): boolean {
+	return item.file.type.startsWith('image/') || isVideoFile(item.file);
+}
 
 const displayItems = computed(() => props.items.map(item => ({
 	item,
@@ -79,6 +121,8 @@ const displayItems = computed(() => props.items.map(item => ({
 const emit = defineEmits<{
 	(ev: 'showMenu', item: UploaderItem, event: PointerEvent): void;
 	(ev: 'showMenuViaContextmenu', item: UploaderItem, event: PointerEvent): void;
+	(ev: 'togglePortfolioExclude', item: UploaderItem): void;
+	(ev: 'editPortfolioTags', item: UploaderItem): void;
 }>();
 
 function getUploadNameParts(item: UploaderItem): {
@@ -223,6 +267,45 @@ async function onThumbnailClick(item: UploaderItem, ev: PointerEvent) {
 	font-size: 90%;
 	display: flex;
 	gap: 8px;
+}
+
+.portfolioRow {
+	margin-top: 6px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	font-size: 0.82em;
+}
+
+.portfolioCheck {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	cursor: pointer;
+	user-select: none;
+}
+
+.portfolioTagBtn {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 8px;
+	border-radius: 999px;
+	border: solid 1px var(--MI_THEME-divider);
+	background: var(--MI_THEME-bg);
+	color: var(--MI_THEME-fg);
+
+	&:hover {
+		border-color: var(--MI_THEME-accent);
+	}
+}
+
+.portfolioTagChip {
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: var(--MI_THEME-accentedBg);
+	color: var(--MI_THEME-accent);
 }
 
 .itemIcon {

@@ -14,7 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	@closed="emit('closed')"
 >
 	<div v-if="currentItem" :class="$style.dialog" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
-		<!-- Left: Media Stage -->
+		<!-- Left: Framed Gallery Stage -->
 		<div :class="$style.stage">
 			<button
 				v-if="items.length > 1"
@@ -64,6 +64,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 			>
 				<i class="ti ti-chevron-right"></i>
 			</button>
+
+			<div v-if="items.length > 1" :class="$style.stageCounter">
+				{{ currentIndex + 1 }} / {{ items.length }}
+			</div>
 
 			<button
 				type="button"
@@ -198,9 +202,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<i :class="currentItem.isPinned ? 'ti ti-pinned-off' : 'ti ti-pin'"></i>
 						{{ currentItem.isPinned ? i18n.ts._portfolio.unpinItem : i18n.ts._portfolio.pinItem }}
 					</MkButton>
-					<MkButton small :disabled="saving" @click="toggleHidden">
-						<i :class="currentItem.isHidden ? 'ti ti-eye' : 'ti ti-eye-off'"></i>
-						{{ currentItem.isHidden ? i18n.ts._portfolio.showItem : i18n.ts._portfolio.hideItem }}
+					<MkButton small danger :disabled="saving" @click="deleteCurrentItem">
+						<i class="ti ti-trash"></i>
+						{{ i18n.ts._portfolio.deleteItem }}
 					</MkButton>
 				</div>
 			</div>
@@ -251,6 +255,7 @@ const emit = defineEmits<{
 	(ev: 'closed'): void;
 	(ev: 'selectTag', tag: string): void;
 	(ev: 'itemUpdated', item: PortfolioItem): void;
+	(ev: 'itemDeleted', itemId: string): void;
 }>();
 
 const modal = useTemplateRef('modal');
@@ -366,17 +371,22 @@ async function togglePin(): Promise<void> {
 	}
 }
 
-async function toggleHidden(): Promise<void> {
+async function deleteCurrentItem(): Promise<void> {
 	if (!currentItem.value || saving.value) return;
+	const targetId = currentItem.value.id;
+	const { canceled } = await os.confirm({
+		type: 'warning',
+		text: i18n.ts._portfolio.deleteSingleConfirm,
+	});
+	if (canceled) return;
+
 	saving.value = true;
 	try {
-		const res = await misskeyApi('i/portfolio/update-items', {
-			itemIds: [currentItem.value.id],
-			isHidden: !currentItem.value.isHidden,
+		await misskeyApi('i/portfolio/delete-items', {
+			itemIds: [targetId],
 		});
-		if (res.items[0]) {
-			emit('itemUpdated', res.items[0]);
-		}
+		emit('itemDeleted', targetId);
+		close();
 	} catch (err: any) {
 		os.alert({ type: 'error', text: err?.message ?? String(err) });
 	} finally {
@@ -449,17 +459,19 @@ onUnmounted(() => {
 <style lang="scss" module>
 .dialog {
 	display: flex;
-	width: min(1120px, 94vw);
-	height: min(820px, 90vh);
+	width: min(1160px, 95vw);
+	height: min(840px, 91vh);
 	background: var(--MI_THEME-panel);
-	border-radius: var(--MI-radius);
+	border-radius: 16px;
+	border: solid 1px rgba(255, 255, 255, 0.08);
 	overflow: hidden;
-	box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+	box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
 
 	@media (max-width: 820px) {
 		flex-direction: column;
 		width: 96vw;
 		height: 92vh;
+		border-radius: 14px;
 	}
 }
 
@@ -468,11 +480,16 @@ onUnmounted(() => {
 	flex: 1 1 auto;
 	min-width: 0;
 	min-height: 240px;
-	background: rgba(0, 0, 0, 0.88);
+	background: radial-gradient(circle at 50% 45%, #1c1f29 0%, #0b0d12 100%);
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	padding: 20px;
 	overflow: hidden;
+
+	@media (max-width: 820px) {
+		padding: 10px;
+	}
 }
 
 .mediaWrapper {
@@ -482,16 +499,19 @@ onUnmounted(() => {
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	border-radius: 8px;
+	overflow: hidden;
+	box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
 }
 
 .media {
 	display: block;
 	max-width: 100%;
-	max-height: 88vh;
+	max-height: 84vh;
 	object-fit: contain;
 
 	@media (max-width: 820px) {
-		max-height: 46vh;
+		max-height: 44vh;
 	}
 }
 
@@ -506,23 +526,43 @@ onUnmounted(() => {
 	top: 50%;
 	transform: translateY(-50%);
 	z-index: 2;
-	width: 40px;
-	height: 40px;
+	width: 42px;
+	height: 42px;
 	border-radius: 999px;
-	background: rgba(0, 0, 0, 0.55);
+	background: rgba(15, 18, 26, 0.55);
+	backdrop-filter: blur(10px);
+	border: solid 1px rgba(255, 255, 255, 0.16);
 	color: #fff;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	font-size: 1.2em;
+	transition: background 0.18s ease, transform 0.18s ease;
 
 	&:hover {
-		background: rgba(0, 0, 0, 0.8);
+		background: rgba(255, 255, 255, 0.18);
+		transform: translateY(-50%) scale(1.06);
 	}
 }
 
-.navPrev { left: 10px; }
-.navNext { right: 10px; }
+.navPrev { left: 14px; }
+.navNext { right: 14px; }
+
+.stageCounter {
+	position: absolute;
+	bottom: 14px;
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 4px 12px;
+	border-radius: 999px;
+	background: rgba(15, 18, 26, 0.65);
+	backdrop-filter: blur(10px);
+	border: solid 1px rgba(255, 255, 255, 0.12);
+	color: rgba(255, 255, 255, 0.9);
+	font-size: 0.78em;
+	letter-spacing: 0.06em;
+	pointer-events: none;
+}
 
 .mobileCloseBtn {
 	display: none;
@@ -533,7 +573,9 @@ onUnmounted(() => {
 	width: 34px;
 	height: 34px;
 	border-radius: 999px;
-	background: rgba(0, 0, 0, 0.65);
+	background: rgba(15, 18, 26, 0.68);
+	backdrop-filter: blur(8px);
+	border: solid 1px rgba(255, 255, 255, 0.16);
 	color: #fff;
 	align-items: center;
 	justify-content: center;
@@ -544,7 +586,7 @@ onUnmounted(() => {
 }
 
 .sidebar {
-	width: 340px;
+	width: 356px;
 	flex-shrink: 0;
 	display: flex;
 	flex-direction: column;
@@ -564,7 +606,7 @@ onUnmounted(() => {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 12px 14px;
+	padding: 14px 16px;
 	border-bottom: solid 1px var(--MI_THEME-divider);
 }
 
@@ -576,8 +618,8 @@ onUnmounted(() => {
 }
 
 .avatar {
-	width: 36px;
-	height: 36px;
+	width: 38px;
+	height: 38px;
 	flex-shrink: 0;
 }
 
@@ -594,8 +636,8 @@ onUnmounted(() => {
 }
 
 .dateText {
-	font-size: 0.8em;
-	opacity: 0.7;
+	font-size: 0.78em;
+	opacity: 0.68;
 }
 
 .closeBtn {
@@ -618,18 +660,18 @@ onUnmounted(() => {
 .sidebarBody {
 	flex: 1 1 auto;
 	overflow-y: auto;
-	padding: 14px;
+	padding: 16px;
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
+	gap: 16px;
 }
 
 .cwBanner {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	padding: 6px 10px;
-	border-radius: var(--MI-radius-sm);
+	padding: 8px 12px;
+	border-radius: 10px;
 	background: var(--MI_THEME-X4);
 	color: var(--MI_THEME-warn);
 	font-size: 0.85em;
@@ -638,13 +680,13 @@ onUnmounted(() => {
 
 .noteText {
 	font-size: 0.92em;
-	line-height: 1.55;
+	line-height: 1.65;
 	word-break: break-word;
 	white-space: pre-wrap;
 }
 
 .mutedText {
-	font-size: 0.85em;
+	font-size: 0.84em;
 	opacity: 0.65;
 }
 
@@ -652,7 +694,7 @@ onUnmounted(() => {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	padding-top: 10px;
+	padding-top: 12px;
 	border-top: solid 1px var(--MI_THEME-divider);
 }
 
@@ -664,9 +706,11 @@ onUnmounted(() => {
 }
 
 .sectionLabel {
-	font-size: 0.82em;
+	font-size: 0.78em;
 	font-weight: 700;
-	opacity: 0.75;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	opacity: 0.68;
 }
 
 .siblings {
@@ -676,18 +720,23 @@ onUnmounted(() => {
 }
 
 .siblingThumb {
-	width: 48px;
-	height: 48px;
-	border-radius: 6px;
+	width: 50px;
+	height: 50px;
+	border-radius: 8px;
 	overflow: hidden;
 	border: solid 2px transparent;
 	padding: 0;
+	transition: transform 0.15s ease, border-color 0.15s ease;
 
 	> img {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
 		display: block;
+	}
+
+	&:hover {
+		transform: translateY(-1px);
 	}
 
 	&.siblingActive {
@@ -704,16 +753,17 @@ onUnmounted(() => {
 .tagChip {
 	display: inline-flex;
 	align-items: center;
-	gap: 2px;
-	padding: 3px 9px;
+	gap: 3px;
+	padding: 4px 10px;
 	border-radius: 999px;
-	background: var(--MI_THEME-X4);
-	font-size: 0.85em;
+	background: var(--MI_THEME-accentedBg);
+	font-size: 0.84em;
 }
 
 .tagSelectBtn {
 	padding: 0;
 	color: var(--MI_THEME-accent);
+	font-weight: 600;
 
 	&:hover {
 		text-decoration: underline;
@@ -741,10 +791,11 @@ onUnmounted(() => {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	padding: 3px 8px;
+	padding: 4px 10px;
 	border-radius: 999px;
 	background: var(--MI_THEME-X4);
 	font-size: 0.8em;
+	font-weight: 600;
 
 	&:hover {
 		background: var(--MI_THEME-X5);
@@ -755,7 +806,7 @@ onUnmounted(() => {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
-	padding-top: 10px;
+	padding-top: 12px;
 	border-top: solid 1px var(--MI_THEME-divider);
 }
 
@@ -763,17 +814,19 @@ onUnmounted(() => {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 10px 14px;
+	padding: 12px 16px;
 	border-top: solid 1px var(--MI_THEME-divider);
-	font-size: 0.85em;
+	font-size: 0.84em;
 }
 
 .counter {
-	opacity: 0.7;
+	opacity: 0.68;
+	font-variant-numeric: tabular-nums;
 }
 
 .noteLink {
 	color: var(--MI_THEME-link);
+	font-weight: 600;
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;

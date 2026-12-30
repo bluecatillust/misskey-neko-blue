@@ -3262,6 +3262,12 @@ declare module '../api.js' {
       credential?: string | null,
     ): Promise<SwitchCaseResponseType<E, P>>;
 
+    request<E extends 'i/portfolio/delete-items', P extends Endpoints[E]['req']>(
+      endpoint: E,
+      params: P,
+      credential?: string | null,
+    ): Promise<SwitchCaseResponseType<E, P>>;
+
     request<E extends 'i/portfolio/import', P extends Endpoints[E]['req']>(
       endpoint: E,
       params: P,

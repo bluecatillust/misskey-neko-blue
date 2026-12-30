@@ -664,6 +664,24 @@ export class PortfolioService {
 	}
 
 	@bindThis
+	public async deleteItems(
+		userId: MiUser['id'],
+		itemIds: string[],
+	): Promise<{ deletedCount: number; }> {
+		const uniqueIds = Array.from(new Set(itemIds));
+		if (uniqueIds.length === 0) {
+			return { deletedCount: 0 };
+		}
+
+		const result = await this.portfolioItemsRepository.delete({
+			id: In(uniqueIds),
+			userId,
+		});
+
+		return { deletedCount: result.affected ?? 0 };
+	}
+
+	@bindThis
 	public async getOgpThumbnailUrl(
 		user: MiUser,
 		profile: MiUserProfile,

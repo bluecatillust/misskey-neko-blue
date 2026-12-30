@@ -1462,6 +1462,59 @@ local users alongside the existing `files` and `gallery` tabs.
   `/@:user/portfolio` (with tag suffix and the pinned or newest non-sensitive,
   non-CW artwork thumbnail, falling back to the user avatar).
 
+#### Portfolio follow-up: post-form TDZ fix, per-uploader controls, delete action, and gallery redesign (`2026.12.1-neko.blue.1.1`)
+
+Files:
+
+- `locales/ja-JP.yml`
+- `packages/i18n/src/autogen/locale.ts`
+- `packages/misskey-js/src/autogen/apiClientJSDoc.ts`
+- `packages/misskey-js/src/autogen/endpoint.ts`
+- `packages/misskey-js/src/autogen/entities.ts`
+- `packages/misskey-js/src/autogen/types.ts`
+- `packages/backend/src/core/PortfolioService.ts`
+- `packages/backend/src/server/api/endpoint-list.ts`
+- `packages/backend/src/server/api/endpoints/i/portfolio/delete-items.ts`
+- `packages/frontend/src/components/MkPostForm.vue`
+- `packages/frontend/src/components/MkUploaderItems.vue`
+- `packages/frontend/src/components/MkPortfolioDetailModal.vue`
+- `packages/frontend/src/pages/user/portfolio.vue`
+
+Addresses post-release UX and stability feedback while keeping root
+`package.json` version at `2026.12.1-neko.blue.1` and requiring no new database
+migration:
+
+- Fixed a temporal dead zone (TDZ) `ReferenceError` in `MkPostForm.vue` where
+  `watch(portfolioAvailable, ...)` evaluated `postAccount` / `uploader` before
+  initialization and prevented the post composer modal body from rendering.
+- Added per-attachment portfolio controls (inline `[Portfolio]` toggle,
+  per-file tag dialog button, tag chips, and context menu actions) directly to
+  `MkUploaderItems.vue` / `MkPostForm.vue` for newly uploaded PC files, carrying
+  per-item overrides over to `portfolioFileOverrides` when each upload
+  completes.
+- Replaced the portfolio management "hide / show hidden" workflow with explicit
+  removal from the portfolio via `i/portfolio/delete-items` (with confirmation
+  dialogs stating that Drive files and original notes are not deleted), and
+  removed the "show hidden" toggle from the portfolio UI.
+- Redesigned `pages/user/portfolio.vue` and `MkPortfolioDetailModal.vue` with a
+  banner-backed hero header, pill-segmented sort/layout controls, a one-click
+  sensitive/CW unmask pill, `FEATURED` / `WORKS` showcase headings, frosted
+  badges and hover overlays, a dark-framed detail stage, and a floating glass
+  management dock.
+
+Validation (`2026.12.1-neko.blue.1.1`; VPS-applied patches
+`802fc419a2abc5b523204c34f8f91774d33400a610096d9468a83b95d0e0ac9a`,
+`4cea7e61bd3b7a83b885cd5fa3f650c875e5bdd865c1bcdf5ae01c16e9cfbb1b`, and
+`fe6d0ebe103cf35c40cd3b540ba3a1f03219f1d5c3544d571c93949dd395bbdf`): PASS on the
+VPS (`Node.js v26.15.1`, `pnpm 12.30.0`, `/home/misskey/misskey-release-2026.12.1`)
+for `sha256sum -c`, clean `git apply`, `pnpm --filter i18n build`,
+`pnpm --filter misskey-js build`, `pnpm --filter backend exec tsc --noEmit` (0
+errors), `NODE_OPTIONS="--max-old-space-size=4096" pnpm --filter frontend exec vue-tsc --noEmit`
+(0 errors), `pnpm --filter backend build`, `pnpm --filter frontend build`,
+`systemctl restart misskey`, and live browser verification. Local
+`scripts/check-spdx.mjs` (2,617 files), `git diff --check`, and Node.js v26.15.1
+syntax/locale verification also pass.
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.12.1.

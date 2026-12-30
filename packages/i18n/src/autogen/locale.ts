@@ -14086,5 +14086,11 @@ export interface Locale extends ILocale {
         "postFormStatusOff": string;
         "perFileTagsTitle": string;
         "perFileTagsCaption": string;
+        "deleteItem": string;
+        "bulkDelete": string;
+        "deleteConfirm": ParameterizedString<"count">;
+        "deleteSingleConfirm": string;
+        "worksCountLabel": ParameterizedString<"count">;
+        "tagsCountLabel": ParameterizedString<"count">;
     };
 }

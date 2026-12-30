@@ -26842,6 +26842,25 @@ export interface operations {
             };
         };
     };
+    'i___portfolio___delete-items': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    itemIds: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown; };
+                content: {
+                    'application/json': {
+                        deletedCount: number;
+                    };
+                };
+            };
+        };
+    };
     'i___portfolio___import': {
         requestBody: {
             content: {
