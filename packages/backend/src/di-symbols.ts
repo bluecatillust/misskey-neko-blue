@@ -60,6 +60,7 @@ export const DI = {
 	pageLikesRepository: Symbol('pageLikesRepository'),
 	galleryPostsRepository: Symbol('galleryPostsRepository'),
 	galleryLikesRepository: Symbol('galleryLikesRepository'),
+	portfolioItemsRepository: Symbol('portfolioItemsRepository'),
 	moderationLogsRepository: Symbol('moderationLogsRepository'),
 	clipsRepository: Symbol('clipsRepository'),
 	clipNotesRepository: Symbol('clipNotesRepository'),

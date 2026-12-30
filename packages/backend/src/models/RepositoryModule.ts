@@ -34,6 +34,7 @@ import {
 	MiFollowRequest,
 	MiGalleryLike,
 	MiGalleryPost,
+	MiPortfolioItem,
 	MiHashtag,
 	MiInstance,
 	MiMeta,
@@ -364,6 +365,12 @@ const $galleryLikesRepository: Provider = {
 	inject: [DI.db],
 };
 
+const $portfolioItemsRepository: Provider = {
+	provide: DI.portfolioItemsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiPortfolioItem).extend(miRepository as MiRepository<MiPortfolioItem>),
+	inject: [DI.db],
+};
+
 const $moderationLogsRepository: Provider = {
 	provide: DI.moderationLogsRepository,
 	useFactory: (db: DataSource) => db.getRepository(MiModerationLog).extend(miRepository as MiRepository<MiModerationLog>),
@@ -593,6 +600,7 @@ const $reversiGamesRepository: Provider = {
 		$pageLikesRepository,
 		$galleryPostsRepository,
 		$galleryLikesRepository,
+		$portfolioItemsRepository,
 		$moderationLogsRepository,
 		$clipsRepository,
 		$clipNotesRepository,
@@ -671,6 +679,7 @@ const $reversiGamesRepository: Provider = {
 		$pageLikesRepository,
 		$galleryPostsRepository,
 		$galleryLikesRepository,
+		$portfolioItemsRepository,
 		$moderationLogsRepository,
 		$clipsRepository,
 		$clipNotesRepository,

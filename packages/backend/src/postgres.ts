@@ -51,6 +51,7 @@ import { MiPageLike } from '@/models/PageLike.js';
 import { MiPasswordResetRequest } from '@/models/PasswordResetRequest.js';
 import { MiPoll } from '@/models/Poll.js';
 import { MiPollVote } from '@/models/PollVote.js';
+import { MiPortfolioItem } from '@/models/PortfolioItem.js';
 import { MiPromoNote } from '@/models/PromoNote.js';
 import { MiPromoRead } from '@/models/PromoRead.js';
 import { MiRegistrationTicket } from '@/models/RegistrationTicket.js';
@@ -210,6 +211,7 @@ export const entities = [
 	MiPageLike,
 	MiGalleryPost,
 	MiGalleryLike,
+	MiPortfolioItem,
 	MiDriveFile,
 	MiDriveFolder,
 	MiPoll,

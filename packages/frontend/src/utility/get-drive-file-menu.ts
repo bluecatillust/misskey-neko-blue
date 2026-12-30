@@ -15,6 +15,7 @@ import { prefer } from '@/preferences.js';
 import { globalEvents } from '@/events.js';
 import { $i } from '@/i.js';
 import { canDetectDriveImage, detectDriveImage } from '@/utility/detect-drive-image.js';
+import { isPortfolioMediaFile } from '@/utility/portfolio.js';
 import {
 	canEditDriveFileMediaEffect,
 	getDriveFileMediaEffect,
@@ -178,6 +179,26 @@ export function getDriveFileMenu(
 			text: '画像判定',
 			icon: 'ti ti-scan',
 			action: () => detectDriveImage(file),
+		});
+	}
+
+	if ($i?.portfolioEnabled && isPortfolioMediaFile(file)) {
+		menuItems.push({
+			text: i18n.ts._portfolio.addFromDriveMenu,
+			icon: 'ti ti-layout-collage',
+			action: async () => {
+				try {
+					const res = await os.apiWithDialog('i/portfolio/add-files', {
+						fileIds: [file.id],
+					});
+					os.alert({
+						type: 'info',
+						text: i18n.tsx._portfolio.addFromDriveResult({ added: res.added, updated: res.updated }),
+					});
+				} catch {
+					// apiWithDialog handles error
+				}
+			},
 		});
 	}
 

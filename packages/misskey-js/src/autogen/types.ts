@@ -4135,6 +4135,7 @@ export type components = {
             pinnedPageId: string | null;
             pinnedPage: components['schemas']['Page'] | null;
             publicReactions: boolean;
+            portfolioEnabled: boolean;
             /** @enum {string} */
             followingVisibility: 'public' | 'followers' | 'private';
             /** @enum {string} */
@@ -4173,6 +4174,8 @@ export type components = {
             receiveAnnouncementEmail: boolean;
             alwaysMarkNsfw: boolean;
             autoSensitive: boolean;
+            portfolioIncludeHome: boolean;
+            portfolioAutoHashtag: boolean;
             carefulBot: boolean;
             autoAcceptFollowed: boolean;
             followApprovalLocalSeconds: number | null;
@@ -26801,6 +26804,123 @@ export interface operations {
             };
         };
     };
+    'i___portfolio___add-files': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    fileIds: string[];
+                    tags?: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown; };
+                content: {
+                    'application/json': {
+                        added: number;
+                        updated: number;
+                        skipped: number;
+                        items: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            sortDate: string;
+                            userId: string;
+                            fileId: string;
+                            noteId: string | null;
+                            isHidden: boolean;
+                            isPinned: boolean;
+                            pinnedAt: string | null;
+                            tags: string[];
+                            reactionCount: number;
+                            file: components['schemas']['DriveFile'];
+                            note: components['schemas']['Note'] | null;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    'i___portfolio___import': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    sinceDate?: number;
+                    untilDate?: number;
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown; };
+                content: {
+                    'application/json': {
+                        imported: number;
+                        skippedExisting: number;
+                        scannedNotes: number;
+                    };
+                };
+            };
+        };
+    };
+    'i___portfolio___recent-tags': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown; };
+                content: {
+                    'application/json': string[];
+                };
+            };
+        };
+    };
+    'i___portfolio___update-items': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    itemIds: string[];
+                    isHidden?: boolean;
+                    isPinned?: boolean;
+                    tags?: string[];
+                    addTags?: string[];
+                    removeTags?: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown; };
+                content: {
+                    'application/json': {
+                        items: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            sortDate: string;
+                            userId: string;
+                            fileId: string;
+                            noteId: string | null;
+                            isHidden: boolean;
+                            isPinned: boolean;
+                            pinnedAt: string | null;
+                            tags: string[];
+                            reactionCount: number;
+                            file: components['schemas']['DriveFile'];
+                            note: components['schemas']['Note'] | null;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
     i___move: {
         requestBody: {
             content: {
@@ -28216,6 +28336,9 @@ export interface operations {
                     isExplorable?: boolean;
                     hideOnlineStatus?: boolean;
                     publicReactions?: boolean;
+                    portfolioEnabled?: boolean;
+                    portfolioIncludeHome?: boolean;
+                    portfolioAutoHashtag?: boolean;
                     carefulBot?: boolean;
                     autoAcceptFollowed?: boolean;
                     followApprovalLocalSeconds?: number | null;
@@ -29952,6 +30075,16 @@ export interface operations {
                         multiple?: boolean;
                         expiresAt?: number | null;
                         expiredAfter?: number | null;
+                    } | null;
+                    portfolio?: {
+                        enabled?: boolean;
+                        tags?: string[];
+                        fileOverrides?: {
+                            [key: string]: {
+                                exclude?: boolean;
+                                tags?: string[];
+                            };
+                        };
                     } | null;
                 };
             };
@@ -35741,6 +35874,68 @@ export interface operations {
                 };
                 content: {
                     'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    'users___portfolio___items': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    userId: string;
+                    tags?: string[];
+                    sort?: 'newest' | 'oldest' | 'reactions';
+                    pinnedOnly?: boolean;
+                    includeHidden?: boolean;
+                    limit?: number;
+                    offset?: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown; };
+                content: {
+                    'application/json': {
+                        items: {
+                            id: string;
+                            createdAt: string;
+                            updatedAt: string;
+                            sortDate: string;
+                            userId: string;
+                            fileId: string;
+                            noteId: string | null;
+                            isHidden: boolean;
+                            isPinned: boolean;
+                            pinnedAt: string | null;
+                            tags: string[];
+                            reactionCount: number;
+                            file: components['schemas']['DriveFile'];
+                            note: components['schemas']['Note'] | null;
+                        }[];
+                        totalCount: number;
+                    };
+                };
+            };
+        };
+    };
+    'users___portfolio___tags': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    userId: string;
+                    includeHidden?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown; };
+                content: {
+                    'application/json': {
+                        tag: string;
+                        count: number;
+                    }[];
                 };
             };
         };

@@ -191,6 +191,9 @@ export const paramDef = {
 		isExplorable: { type: 'boolean' },
 		hideOnlineStatus: { type: 'boolean' },
 		publicReactions: { type: 'boolean' },
+		portfolioEnabled: { type: 'boolean' },
+		portfolioIncludeHome: { type: 'boolean' },
+		portfolioAutoHashtag: { type: 'boolean' },
 		carefulBot: { type: 'boolean' },
 		autoAcceptFollowed: { type: 'boolean' },
 		followApprovalLocalSeconds: { type: 'integer', nullable: true, minimum: 0, maximum: FOLLOW_APPROVAL_MAX_SECONDS },
@@ -367,6 +370,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (typeof ps.isExplorable === 'boolean') updates.isExplorable = ps.isExplorable;
 			if (typeof ps.hideOnlineStatus === 'boolean') updates.hideOnlineStatus = ps.hideOnlineStatus;
 			if (typeof ps.publicReactions === 'boolean') profileUpdates.publicReactions = ps.publicReactions;
+			if (typeof ps.portfolioEnabled === 'boolean') profileUpdates.portfolioEnabled = ps.portfolioEnabled;
+			if (typeof ps.portfolioIncludeHome === 'boolean') profileUpdates.portfolioIncludeHome = ps.portfolioIncludeHome;
+			if (typeof ps.portfolioAutoHashtag === 'boolean') profileUpdates.portfolioAutoHashtag = ps.portfolioAutoHashtag;
 			if (typeof ps.isBot === 'boolean') updates.isBot = ps.isBot;
 			if (typeof ps.carefulBot === 'boolean') profileUpdates.carefulBot = ps.carefulBot;
 			if (typeof ps.autoAcceptFollowed === 'boolean') profileUpdates.autoAcceptFollowed = ps.autoAcceptFollowed;

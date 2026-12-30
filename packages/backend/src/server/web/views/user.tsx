@@ -12,6 +12,13 @@ export function UserPage(props: CommonProps<{
 	user: Packed<'UserDetailed'>;
 	profile: MiUserProfile;
 	sub?: string;
+	portfolioOgp?: {
+		title: string;
+		description: string;
+		url: string;
+		image: string | null;
+		card: 'summary' | 'summary_large_image';
+	} | null;
 }>) {
 	const title = props.user.name ? `${props.user.name} (@${props.user.username}${props.user.host ? `@${props.user.host}` : ''})` : `@${props.user.username}${props.user.host ? `@${props.user.host}` : ''}`;
 	const me = props.profile.fields
@@ -21,6 +28,18 @@ export function UserPage(props: CommonProps<{
 		: [];
 
 	function ogBlock() {
+		if (props.portfolioOgp) {
+			return (
+				<>
+					<meta property="og:type" content="website" />
+					<meta property="og:title" content={props.portfolioOgp.title} />
+					<meta property="og:description" content={props.portfolioOgp.description} />
+					<meta property="og:url" content={props.portfolioOgp.url} />
+					{props.portfolioOgp.image != null ? <meta property="og:image" content={props.portfolioOgp.image} /> : null}
+					<meta property="twitter:card" content={props.portfolioOgp.card} />
+				</>
+			);
+		}
 		return (
 			<>
 				<meta property="og:type" content="blog" />
@@ -64,8 +83,8 @@ export function UserPage(props: CommonProps<{
 	return (
 		<Layout
 			{...props}
-			title={`${props.user.name || props.user.username} (@${props.user.username}) | ${props.instanceName}`}
-			desc={props.user.description ?? ''}
+			title={props.portfolioOgp ? `${props.portfolioOgp.title} | ${props.instanceName}` : `${props.user.name || props.user.username} (@${props.user.username}) | ${props.instanceName}`}
+			desc={props.portfolioOgp ? props.portfolioOgp.description : (props.user.description ?? '')}
 			metaSlot={metaBlock()}
 			ogSlot={ogBlock()}
 		>

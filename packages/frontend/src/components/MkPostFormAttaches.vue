@@ -26,6 +26,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div v-if="item.isSensitive" :class="$style.sensitive" style="pointer-events: none;">
 					<i class="ti ti-eye-exclamation" style="margin: auto;"></i>
 				</div>
+				<div v-if="props.portfolioEnabled && props.portfolioFileOverrides?.[item.id]?.exclude" :class="$style.portfolioExcluded" style="pointer-events: none;">
+					{{ i18n.ts._portfolio.excludedBadge }}
+				</div>
+				<div v-else-if="props.portfolioEnabled && (props.portfolioFileOverrides?.[item.id]?.tags?.length ?? 0) > 0" :class="$style.portfolioTagBadge" style="pointer-events: none;">
+					+{{ props.portfolioFileOverrides?.[item.id]?.tags?.length }}
+				</div>
 			</div>
 		</template>
 	</MkDraggable>
@@ -60,10 +66,19 @@ import {
 	getDriveFileMediaEffect,
 } from '@/utility/media-effect.js';
 import type { MediaEffectConfig } from '@/utility/media-effect.js';
+import { isPortfolioMediaFile } from '@/utility/portfolio.js';
+
+export type PostFormPortfolioFileOverride = {
+	exclude?: boolean;
+	tags?: string[];
+};
 
 const props = defineProps<{
 	modelValue: Misskey.entities.DriveFile[];
 	detachMediaFn?: (id: string) => void;
+	portfolioEnabled?: boolean;
+	portfolioFileOverrides?: Record<string, PostFormPortfolioFileOverride>;
+	portfolioRecentTags?: string[];
 }>();
 
 const mock = inject(DI.mock, false);
@@ -74,6 +89,7 @@ const emit = defineEmits<{
 	(ev: 'changeSensitive', file: Misskey.entities.DriveFile, isSensitive: boolean): void;
 	(ev: 'changeName', file: Misskey.entities.DriveFile, newName: string): void;
 	(ev: 'changeMediaEffect', file: Misskey.entities.DriveFile, effect: MediaEffectConfig | null): void;
+	(ev: 'changePortfolioOverride', fileId: string, override: PostFormPortfolioFileOverride): void;
 }>();
 
 let menuShowing = false;
@@ -219,6 +235,44 @@ function showFileMenu(file: Misskey.entities.DriveFile, ev: PointerEvent | Keybo
 		});
 	}
 
+	if (props.portfolioEnabled && isPortfolioMediaFile(file)) {
+		const currentOverride = props.portfolioFileOverrides?.[file.id] ?? {};
+		const isExcluded = Boolean(currentOverride.exclude);
+		menuItems.push({
+			text: isExcluded ? i18n.ts._portfolio.includeInPortfolio : i18n.ts._portfolio.excludeFromPortfolio,
+			icon: isExcluded ? 'ti ti-layout-collage' : 'ti ti-eye-off',
+			action: () => {
+				emit('changePortfolioOverride', file.id, {
+					...currentOverride,
+					exclude: !isExcluded,
+				});
+			},
+		}, {
+			text: i18n.ts._portfolio.setPortfolioTags,
+			icon: 'ti ti-tags',
+			action: async () => {
+				const { dispose } = await os.popupAsyncWithDialog(
+					import('@/components/MkPortfolioTagDialog.vue').then(x => x.default),
+					{
+						title: i18n.ts._portfolio.perFileTagsTitle,
+						caption: i18n.ts._portfolio.perFileTagsCaption,
+						initialTags: currentOverride.tags ?? [],
+						recentTags: props.portfolioRecentTags ?? [],
+					},
+					{
+						done: (nextTags: string[]) => {
+							emit('changePortfolioOverride', file.id, {
+								...currentOverride,
+								tags: nextTags,
+							});
+						},
+						closed: () => dispose(),
+					},
+				);
+			},
+		});
+	}
+
 	if (isPreviewable(file.type)) {
 		menuItems.push({
 			text: i18n.ts.preview,
@@ -315,6 +369,33 @@ function showFileMenu(file: Misskey.entities.DriveFile, ev: PointerEvent | Keybo
 	z-index: 2;
 	background: rgba(17, 17, 17, .7);
 	color: #fff;
+}
+
+.portfolioExcluded {
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	z-index: 3;
+	padding: 1px 4px;
+	border-radius: 4px;
+	background: rgba(17, 17, 17, .82);
+	color: #fff;
+	font-size: 10px;
+	line-height: 1.2;
+}
+
+.portfolioTagBadge {
+	position: absolute;
+	bottom: 2px;
+	left: 2px;
+	z-index: 3;
+	padding: 1px 4px;
+	border-radius: 4px;
+	background: var(--MI_THEME-accent);
+	color: var(--MI_THEME-fgOnAccent);
+	font-size: 10px;
+	line-height: 1.2;
+	font-weight: 700;
 }
 
 .remain {

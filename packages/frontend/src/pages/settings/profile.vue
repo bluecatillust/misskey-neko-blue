@@ -127,6 +127,49 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkSelect>
 		</SearchMarker>
 
+		<SearchMarker :keywords="['portfolio']">
+			<MkFolder>
+				<template #icon><i class="ti ti-layout-collage"></i></template>
+				<template #label><SearchLabel>{{ i18n.ts._portfolio.settingsTitle }}</SearchLabel></template>
+
+				<div class="_gaps_m">
+					<MkSwitch v-model="profile.portfolioEnabled">
+						<template #label><SearchLabel>{{ i18n.ts._portfolio.enable }}</SearchLabel></template>
+						<template #caption>{{ i18n.ts._portfolio.enableDescription }}</template>
+					</MkSwitch>
+
+					<MkSwitch v-model="profile.portfolioIncludeHome" :disabled="!profile.portfolioEnabled">
+						<template #label><SearchLabel>{{ i18n.ts._portfolio.includeHome }}</SearchLabel></template>
+						<template #caption>{{ i18n.ts._portfolio.includeHomeDescription }}</template>
+					</MkSwitch>
+
+					<MkSwitch v-model="profile.portfolioAutoHashtag" :disabled="!profile.portfolioEnabled">
+						<template #label><SearchLabel>{{ i18n.ts._portfolio.autoHashtag }}</SearchLabel></template>
+						<template #caption>{{ i18n.ts._portfolio.autoHashtagDescription }}</template>
+					</MkSwitch>
+
+					<div class="_gaps_s">
+						<MkSelect
+							v-model="portfolioImportPeriod"
+							:items="[
+								{ label: i18n.ts._portfolio.importPeriod30d, value: '30d' },
+								{ label: i18n.ts._portfolio.importPeriod1y, value: '1y' },
+								{ label: i18n.ts._portfolio.importPeriodAll, value: 'all' },
+							]"
+						>
+							<template #label>{{ i18n.ts._portfolio.importTitle }}</template>
+							<template #caption>{{ i18n.ts._portfolio.importDescription }}</template>
+						</MkSelect>
+						<div>
+							<MkButton :disabled="!profile.portfolioEnabled || portfolioImporting" primary @click="importPortfolioFromPastNotes">
+								<i class="ti ti-download"></i> {{ i18n.ts._portfolio.importButton }}
+							</MkButton>
+						</div>
+					</div>
+				</div>
+			</MkFolder>
+		</SearchMarker>
+
 		<SearchMarker>
 			<MkFolder>
 				<template #label><SearchLabel>{{ i18n.ts.advancedSettings }}</SearchLabel></template>
@@ -203,7 +246,41 @@ const profile = reactive({
 	lang: assertVaildLang($i.lang) ? $i.lang : null,
 	isBot: $i.isBot ?? false,
 	isCat: $i.isCat ?? false,
+	portfolioEnabled: $i.portfolioEnabled ?? false,
+	portfolioIncludeHome: $i.portfolioIncludeHome ?? false,
+	portfolioAutoHashtag: $i.portfolioAutoHashtag ?? true,
 });
+
+const portfolioImportPeriod = ref<'30d' | '1y' | 'all'>('all');
+const portfolioImporting = ref(false);
+
+async function importPortfolioFromPastNotes() {
+	if (portfolioImporting.value) return;
+	portfolioImporting.value = true;
+	try {
+		const now = Date.now();
+		let sinceDate: number | undefined;
+		if (portfolioImportPeriod.value === '30d') {
+			sinceDate = now - 30 * 24 * 60 * 60 * 1000;
+		} else if (portfolioImportPeriod.value === '1y') {
+			sinceDate = now - 365 * 24 * 60 * 60 * 1000;
+		}
+		const res = await os.apiWithDialog('i/portfolio/import', {
+			sinceDate,
+			limit: 500,
+		});
+		os.alert({
+			type: 'info',
+			text: i18n.tsx._portfolio.importResult({
+				imported: res.imported,
+				skipped: res.skippedExisting,
+				scanned: res.scannedNotes,
+			}),
+		});
+	} finally {
+		portfolioImporting.value = false;
+	}
+}
 
 watch(() => profile, () => {
 	save();
@@ -253,6 +330,9 @@ function save() {
 		lang: profile.lang || null,
 		isBot: !!profile.isBot,
 		isCat: !!profile.isCat,
+		portfolioEnabled: !!profile.portfolioEnabled,
+		portfolioIncludeHome: !!profile.portfolioIncludeHome,
+		portfolioAutoHashtag: !!profile.portfolioAutoHashtag,
 	}, undefined, {
 		'0b3f9f6a-2f4d-4b1f-9fb4-49d3a2fd7191': {
 			title: i18n.ts.yourNameContainsProhibitedWords,

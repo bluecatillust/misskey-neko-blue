@@ -81,7 +81,34 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="maxTextLength - textLength < 100" :class="['_acrylic', $style.textCount, { [$style.textOver]: textLength > maxTextLength }]">{{ maxTextLength - textLength }}</div>
 	</div>
 	<input v-show="withHashtags" ref="hashtagsInputEl" v-model="hashtags" :disabled="submitting || posting" :class="$style.hashtags" :placeholder="i18n.ts.hashtags" list="hashtags">
-	<XPostFormAttaches v-model="files" :inert="submitting || posting" @detach="detachFile" @changeSensitive="updateFileSensitive" @changeName="updateFileName" @changeMediaEffect="updateFileMediaEffect"/>
+	<XPostFormAttaches
+		v-model="files"
+		:inert="submitting || posting"
+		:portfolioEnabled="portfolioAvailable && addToPortfolio"
+		:portfolioFileOverrides="portfolioFileOverrides"
+		:portfolioRecentTags="portfolioRecentTags"
+		@detach="detachFile"
+		@changeSensitive="updateFileSensitive"
+		@changeName="updateFileName"
+		@changeMediaEffect="updateFileMediaEffect"
+		@changePortfolioOverride="updateFilePortfolioOverride"
+	/>
+	<div v-if="portfolioAvailable" :class="$style.portfolioBar" :inert="submitting || posting">
+		<div :class="$style.portfolioBarHeader">
+			<label :class="$style.portfolioToggle">
+				<input v-model="addToPortfolio" type="checkbox"/>
+				<i class="ti ti-layout-collage"></i>
+				<span>{{ i18n.ts._portfolio.addToPortfolio }}</span>
+			</label>
+			<span :class="$style.portfolioStatus">{{ portfolioStatusText }}</span>
+		</div>
+		<MkPortfolioTagInput
+			v-if="addToPortfolio"
+			v-model="portfolioTags"
+			:recentTags="portfolioRecentTags"
+			compact
+		/>
+	</div>
 	<MkInfo v-if="(submitting || posting) && hasVideoAttachment" role="status">{{ i18n.ts._uploader.videoKeepOpen }}</MkInfo>
 	<MkButton v-if="submitting && uploader.items.value.some(item => item.preprocessing || item.uploading)" @click="uploader.abortAll()">{{ i18n.ts.abort }}</MkButton>
 	<div v-if="uploader.items.value.length > 0" style="padding: 12px;">
@@ -131,7 +158,9 @@ import type { MenuItem } from '@/types/menu.js';
 import type { PollEditorModelValue } from '@/components/MkPollEditor.vue';
 import type { UploaderItem } from '@/composables/use-uploader.js';
 import MkNotePreview from '@/components/MkNotePreview.vue';
-import XPostFormAttaches from '@/components/MkPostFormAttaches.vue';
+import XPostFormAttaches, { type PostFormPortfolioFileOverride } from '@/components/MkPostFormAttaches.vue';
+import MkPortfolioTagInput from '@/components/MkPortfolioTagInput.vue';
+import { isPortfolioMediaFile, mergeRecentPortfolioTags } from '@/utility/portfolio.js';
 import XTextCounter from '@/components/MkPostForm.TextCounter.vue';
 import MkPollEditor from '@/components/MkPollEditor.vue';
 import MkNoteSimple from '@/components/MkNoteSimple.vue';
@@ -238,6 +267,58 @@ let hashtagAutocomplete: Autocomplete | null = null;
 
 const submitting = ref(false);
 const hasVideoAttachment = computed(() => uploader.items.value.some(item => isVideoFile(item.file)) || files.value.some(file => file.type.startsWith('video/')));
+const hasPortfolioMediaAttachment = computed(() =>
+	files.value.some(file => isPortfolioMediaFile(file)) ||
+	uploader.items.value.some(item => item.file.type.startsWith('image/') || isVideoFile(item.file)),
+);
+const addToPortfolio = ref(true);
+const portfolioTags = ref<string[]>([]);
+const portfolioFileOverrides = ref<Record<string, PostFormPortfolioFileOverride>>({});
+const portfolioRecentTags = ref<string[]>([]);
+let portfolioRecentTagsLoaded = false;
+
+const portfolioAvailable = computed(() => {
+	if (props.mock) return false;
+	if (postAccount.value != null) return false;
+	if (!$i.portfolioEnabled) return false;
+	if (targetChannel.value != null) return false;
+	if (replyTargetNote.value != null) return false;
+	if (localOnly.value) return false;
+	const visOk = visibility.value === 'public' || (Boolean($i.portfolioIncludeHome) && visibility.value === 'home');
+	if (!visOk) return false;
+	return hasPortfolioMediaAttachment.value;
+});
+
+const portfolioStatusText = computed(() => {
+	if (!addToPortfolio.value) {
+		return i18n.ts._portfolio.postFormStatusOff;
+	}
+	const mediaFiles = files.value.filter(file => isPortfolioMediaFile(file));
+	const excludedCount = mediaFiles.filter(file => portfolioFileOverrides.value[file.id]?.exclude).length;
+	const targetCount = Math.max(mediaFiles.length - excludedCount, 0);
+	if (excludedCount > 0) {
+		return i18n.tsx._portfolio.postFormStatusPartial({ count: targetCount, excluded: excludedCount });
+	}
+	return i18n.tsx._portfolio.postFormStatusAll({ count: Math.max(mediaFiles.length, uploader.items.value.length) });
+});
+
+function loadPortfolioRecentTagsIfNeeded() {
+	if (portfolioAvailable.value && !portfolioRecentTagsLoaded) {
+		portfolioRecentTagsLoaded = true;
+		misskeyApi('i/portfolio/recent-tags', { limit: 5 }).then(tags => {
+			portfolioRecentTags.value = tags;
+		}).catch(() => {
+			portfolioRecentTagsLoaded = false;
+		});
+	}
+}
+
+watch(portfolioAvailable, () => {
+	loadPortfolioRecentTagsIfNeeded();
+});
+onMounted(() => {
+	loadPortfolioRecentTagsIfNeeded();
+});
 let formDisposed = false;
 
 function onPostingBeforeUnload(ev: BeforeUnloadEvent) {
@@ -528,6 +609,18 @@ function chooseFileFromDrive(ev: PointerEvent) {
 
 function detachFile(id: Misskey.entities.DriveFile['id']) {
 	files.value = files.value.filter(x => x.id !== id);
+	if (id in portfolioFileOverrides.value) {
+		const next = { ...portfolioFileOverrides.value };
+		delete next[id];
+		portfolioFileOverrides.value = next;
+	}
+}
+
+function updateFilePortfolioOverride(fileId: string, override: PostFormPortfolioFileOverride) {
+	portfolioFileOverrides.value = {
+		...portfolioFileOverrides.value,
+		[fileId]: override,
+	};
 }
 
 function updateFileSensitive(file: Misskey.entities.DriveFile, isSensitive: boolean) {
@@ -753,6 +846,9 @@ function clear(options: { resetHashtags?: boolean } = {}) {
 		hashtags.value = '';
 		withHashtags.value = false;
 	}
+	addToPortfolio.value = true;
+	portfolioTags.value = [];
+	portfolioFileOverrides.value = {};
 	uploader.reset();
 }
 
@@ -1072,6 +1168,24 @@ async function postInternal(ev?: PointerEvent) {
 		}
 	}
 
+	const activeFileOverrides: Record<string, PostFormPortfolioFileOverride> = {};
+	for (const file of files.value) {
+		const ov = portfolioFileOverrides.value[file.id];
+		if (ov && (ov.exclude || (ov.tags && ov.tags.length > 0))) {
+			activeFileOverrides[file.id] = {
+				...(ov.exclude ? { exclude: true } : {}),
+				...(ov.tags && ov.tags.length > 0 ? { tags: ov.tags } : {}),
+			};
+		}
+	}
+
+	const submittedPortfolioTags = portfolioAvailable.value && addToPortfolio.value
+		? [
+			...portfolioTags.value,
+			...Object.values(activeFileOverrides).flatMap(ov => ov.tags ?? []),
+		]
+		: [];
+
 	let postData = {
 		text: text.value === '' ? null : text.value,
 		fileIds: files.value.length > 0 ? files.value.map(f => f.id) : undefined,
@@ -1084,6 +1198,11 @@ async function postInternal(ev?: PointerEvent) {
 		visibility: visibility.value,
 		visibleUserIds: visibility.value === 'specified' ? visibleUsers.value.map(u => u.id) : undefined,
 		reactionAcceptance: reactionAcceptance.value,
+		portfolio: portfolioAvailable.value ? {
+			enabled: addToPortfolio.value,
+			tags: addToPortfolio.value && portfolioTags.value.length > 0 ? portfolioTags.value : undefined,
+			fileOverrides: addToPortfolio.value && Object.keys(activeFileOverrides).length > 0 ? activeFileOverrides : undefined,
+		} : undefined,
 	};
 
 	if (withHashtags.value && hashtags.value && hashtags.value.trim() !== '') {
@@ -1131,6 +1250,9 @@ async function postInternal(ev?: PointerEvent) {
 
 	posting.value = true;
 	misskeyApi('notes/create', postData, token).then((res) => {
+		if (submittedPortfolioTags.length > 0) {
+			portfolioRecentTags.value = mergeRecentPortfolioTags(portfolioRecentTags.value, submittedPortfolioTags);
+		}
 		if (props.freezeAfterPosted) {
 			posted.value = true;
 		} else {
@@ -1942,5 +2064,39 @@ html[data-color-scheme=light] .preview {
 		gap: 0;
 	}
 
+}
+
+.portfolioBar {
+	margin: 0 16px 8px;
+	padding: 8px 10px;
+	border-radius: var(--MI-radius-sm);
+	border: solid 1px var(--MI_THEME-divider);
+	background: var(--MI_THEME-bg);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.portfolioBarHeader {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 0.85em;
+}
+
+.portfolioToggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 700;
+	cursor: pointer;
+	user-select: none;
+}
+
+.portfolioStatus {
+	font-size: 0.9em;
+	opacity: 0.72;
 }
 </style>

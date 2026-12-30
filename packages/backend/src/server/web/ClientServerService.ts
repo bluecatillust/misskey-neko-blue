@@ -5,7 +5,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import ms from 'ms';
 import sharp from 'sharp';
 import { In, IsNull } from 'typeorm';
@@ -44,6 +44,7 @@ import { FeedService } from './FeedService.js';
 import { UrlPreviewService } from './UrlPreviewService.js';
 import { ClientLoggerService } from './ClientLoggerService.js';
 import { HtmlTemplateService } from './HtmlTemplateService.js';
+import { PortfolioService } from '@/core/PortfolioService.js';
 
 import { BasePage } from './views/base.js';
 import { htmlToPlainText } from '@/misc/html-to-plain-text.js';
@@ -128,6 +129,8 @@ export class ClientServerService {
 		private feedService: FeedService,
 		private htmlTemplateService: HtmlTemplateService,
 		private clientLoggerService: ClientLoggerService,
+		@Optional()
+		private portfolioService?: PortfolioService,
 	) {
 		//this.createServer = this.createServer.bind(this);
 		const backendRootdir = resolve(this.config.rootDir, 'packages/backend');
@@ -517,7 +520,7 @@ export class ClientServerService {
 
 		//#region SSR
 		// User
-		fastify.get<{ Params: { user: string; sub?: string; } }>('/@:user/:sub?', async (request, reply) => {
+		fastify.get<{ Params: { user: string; sub?: string; }; Querystring: { tag?: string | string[]; } }>('/@:user/:sub?', async (request, reply) => {
 			const { username, host } = Acct.parse(request.params.user);
 			const user = await this.usersRepository.findOneBy({
 				usernameLower: username.toLowerCase(),
@@ -546,10 +549,43 @@ export class ClientServerService {
 					userProfile: profile,
 				});
 
+				let portfolioOgp: {
+					title: string;
+					description: string;
+					url: string;
+					image: string | null;
+					card: 'summary' | 'summary_large_image';
+				} | null = null;
+
+				if (request.params.sub === 'portfolio' && user.host == null && profile.portfolioEnabled && this.portfolioService) {
+					const rawTagParam = request.query?.tag;
+					const requestedTags = Array.isArray(rawTagParam)
+						? rawTagParam
+						: (typeof rawTagParam === 'string' && rawTagParam.length > 0 ? [rawTagParam] : []);
+					const ogpInfo = await this.portfolioService.getOgpThumbnailUrl(user, profile, requestedTags);
+					const displayName = user.name || `@${user.username}`;
+					const tagSuffix = ogpInfo.normalizedTags.length > 0
+						? ` (${ogpInfo.normalizedTags.map(t => `#${t}`).join(' ')})`
+						: '';
+					const queryString = ogpInfo.normalizedTags.length > 0
+						? `?${ogpInfo.normalizedTags.map(t => `tag=${encodeURIComponent(t)}`).join('&')}`
+						: '';
+					portfolioOgp = {
+						title: `${displayName} のポートフォリオ${tagSuffix}`,
+						description: ogpInfo.count > 0
+							? `${displayName} のポートフォリオ（${ogpInfo.count}件の作品を公開中）`
+							: `${displayName} のポートフォリオ`,
+						url: `${this.config.url}/@${user.username}/portfolio${queryString}`,
+						image: ogpInfo.imageUrl ?? _user.avatarUrl,
+						card: ogpInfo.imageUrl != null ? 'summary_large_image' : 'summary',
+					};
+				}
+
 				return await HtmlTemplateService.replyHtml(reply, UserPage({
 					user: _user,
 					profile,
 					sub: request.params.sub,
+					portfolioOgp,
 					...(await this.htmlTemplateService.getCommonData()),
 					clientCtxJson: htmlSafeJsonStringify({
 						user: _user,

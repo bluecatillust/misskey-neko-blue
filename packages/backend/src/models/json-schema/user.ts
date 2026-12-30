@@ -348,6 +348,10 @@ export const packedUserDetailedNotMeOnlySchema = {
 			type: 'boolean',
 			nullable: false, optional: false,
 		},
+		portfolioEnabled: {
+			type: 'boolean',
+			nullable: false, optional: false,
+		},
 		followingVisibility: {
 			type: 'string',
 			nullable: false, optional: false,
@@ -484,6 +488,14 @@ export const packedMeDetailedOnlySchema = {
 			nullable: false, optional: false,
 		},
 		autoSensitive: {
+			type: 'boolean',
+			nullable: false, optional: false,
+		},
+		portfolioIncludeHome: {
+			type: 'boolean',
+			nullable: false, optional: false,
+		},
+		portfolioAutoHashtag: {
 			type: 'boolean',
 			nullable: false, optional: false,
 		},

@@ -6,7 +6,7 @@ Misskey version used by `neko.blue`.
 ## Base version
 
 - Upstream project: <https://github.com/misskey-dev/misskey>
-- Misskey version: `2026.12.1-neko.blue` (upstream `2026.12.1`)
+- Misskey version: `2026.12.1-neko.blue.1` (upstream `2026.12.1`)
 - Upstream commit: `b2288ac86dc302c38b4833433da99384fcdc846e`
 - License: GNU Affero General Public License v3.0 (`AGPL-3.0-only`)
 
@@ -1372,6 +1372,96 @@ including `emoji-maker.test.ts` 6/6), full production `pnpm build`,
 `git diff --check`, clean `HEAD` forward/reverse `git apply --check`, and
 native Node.js v26.13.1 runtime/syntax checks also pass.
 
+### Add file-based automatic portfolio (`2026.12.1-neko.blue.1`)
+
+Files:
+
+- `package.json`
+- `locales/ja-JP.yml`
+- `packages/i18n/src/autogen/locale.ts`
+- `packages/misskey-js/src/autogen/apiClientJSDoc.ts`
+- `packages/misskey-js/src/autogen/endpoint.ts`
+- `packages/misskey-js/src/autogen/entities.ts`
+- `packages/misskey-js/src/autogen/types.ts`
+- `packages/backend/migration/1798500000000-AddPortfolio.js`
+- `packages/backend/src/models/PortfolioItem.ts`
+- `packages/backend/src/models/UserProfile.ts`
+- `packages/backend/src/models/_.ts`
+- `packages/backend/src/models/RepositoryModule.ts`
+- `packages/backend/src/models/json-schema/user.ts`
+- `packages/backend/src/postgres.ts`
+- `packages/backend/src/di-symbols.ts`
+- `packages/backend/src/misc/portfolio.ts`
+- `packages/backend/src/misc/portfolio-schema.ts`
+- `packages/backend/src/core/CoreModule.ts`
+- `packages/backend/src/core/PortfolioService.ts`
+- `packages/backend/src/core/NoteCreateService.ts`
+- `packages/backend/src/core/WebhookTestService.ts`
+- `packages/backend/src/core/entities/UserEntityService.ts`
+- `packages/backend/src/server/api/endpoint-list.ts`
+- `packages/backend/src/server/api/endpoints/i/update.ts`
+- `packages/backend/src/server/api/endpoints/notes/create.ts`
+- `packages/backend/src/server/api/endpoints/i/portfolio/add-files.ts`
+- `packages/backend/src/server/api/endpoints/i/portfolio/import.ts`
+- `packages/backend/src/server/api/endpoints/i/portfolio/recent-tags.ts`
+- `packages/backend/src/server/api/endpoints/i/portfolio/update-items.ts`
+- `packages/backend/src/server/api/endpoints/users/portfolio/items.ts`
+- `packages/backend/src/server/api/endpoints/users/portfolio/tags.ts`
+- `packages/backend/src/server/web/ClientServerService.ts`
+- `packages/backend/src/server/web/views/user.tsx`
+- `packages/backend/test/unit/misc/portfolio.ts`
+- `packages/frontend/.storybook/fakes.ts`
+- `packages/frontend/src/utility/portfolio.ts`
+- `packages/frontend/src/utility/get-drive-file-menu.ts`
+- `packages/frontend/src/components/MkPortfolioTagInput.vue`
+- `packages/frontend/src/components/MkPortfolioTagDialog.vue`
+- `packages/frontend/src/components/MkPortfolioDetailModal.vue`
+- `packages/frontend/src/components/MkPostForm.vue`
+- `packages/frontend/src/components/MkPostFormAttaches.vue`
+- `packages/frontend/src/pages/settings/profile.vue`
+- `packages/frontend/src/pages/user/index.vue`
+- `packages/frontend/src/pages/user/portfolio.vue`
+- `packages/frontend/test/unit/portfolio.test.ts`
+
+Adds an opt-in, Drive-file-based automatic portfolio (`/@:acct/portfolio`) for
+local users alongside the existing `files` and `gallery` tabs.
+
+- Data model and lifecycle: `portfolio_item` stores one deduplicated row per
+  `(userId, fileId)` (`ON DELETE CASCADE` on `user` and `drive_file`,
+  `ON DELETE SET NULL` on `note`) with tags (`varchar(64)[]` + GIN index),
+  `isHidden`, `isPinned` (max 8), `pinnedAt`, `sortDate`, and `updatedAt`.
+  `user_profile` adds `portfolioEnabled` (default `false`),
+  `portfolioIncludeHome` (default `false`), and `portfolioAutoHashtag` (default
+  `true`). Deleting a linked note keeps the portfolio item and tags with
+  `noteId = null`; deleting the Drive file removes the item. Re-posting the same
+  Drive file respects existing visibility/pinning/tags, attaches the new `noteId`
+  only if currently unlinked, and merges any tags explicitly specified in the
+  post form.
+- Automatic and manual registration: eligible local notes (`public`, or also
+  `home` when `portfolioIncludeHome` is enabled; excluding `localOnly`, replies,
+  channel posts, `followers`, `specified`, and pure renotes; CW notes included
+  and masked in the grid) automatically register attached `image/*` and
+  `video/*` files via `NoteCreateService` -> `PortfolioService`. The post form
+  adds a hybrid workflow for enabled users: an inline "Add to portfolio" bar
+  (default ON) with tag input and up to 5 deduplicated recent tag suggestions,
+  plus per-attachment menu actions in `MkPostFormAttaches` to exclude specific
+  files or attach per-file tags. Owners can also add Drive files directly from
+  the portfolio page or Drive file menu (automatically linking an eligible
+  public/home note if one exists, otherwise storing `noteId = null`) and import
+  eligible past notes on demand without reviving hidden items.
+- Viewing, management, sensitive/CW handling, and OGP: supports Masonry and
+  square grid modes, sorting (`newest`, `oldest` by representative note date or
+  file upload date, and `reactions`), multi-tag AND filtering with shareable
+  `?tag=...` URLs, featured pinning, an owner management mode for bulk
+  tag/pin/visibility edits, and a 2-pane detail modal with direct reactions,
+  sibling note cuts, inline owner tag editing, and keyboard/swipe navigation.
+  Sensitive and CW items are masked by default; on the portfolio page only,
+  signed-out visitors can also reveal individual items or use the one-click
+  sensitive/CW unmask toggle while keeping normal timeline guest restrictions
+  intact. `ClientServerService` and `UserPage` serve dedicated OGP tags for
+  `/@:user/portfolio` (with tag suffix and the pinned or newest non-sensitive,
+  non-CW artwork thumbnail, falling back to the user avatar).
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.12.1.
@@ -1392,6 +1482,32 @@ credentials, uploaded files, and database contents must remain private.
 
 The complete local code changes can be reviewed by comparing this source tree
 with the upstream commit shown above.
+
+### Validation of the 2026.12.1-neko.blue.1 publication
+
+- PASS: consolidated patch SHA-256
+  `d751349d4b5dc39c5f5fe0e1b3950634507b77e8aa1ce2b0e73b9005d42285ec` (equivalent
+  to the VPS-applied initial patch
+  `1d7e0c9e7313f29aa74818ee210d4249c5feca2fcfa1e2eb0e5b05e32cf08f20` plus
+  follow-ups `31a4df4b5b8b3548098c43ac2234554130f2e0a18f43c64340b5bb08ad0486e9`
+  and `5f88f667897edfd8ebbfd12ffe8966bca8d4605999aed1733862736b510c917a`).
+  Local `scripts/check-spdx.mjs` (2,616 files), `git diff --check`, clean
+  `HEAD` `git apply --check`, Node.js v26.15.1 runtime/syntax checks, and
+  locale/i18n consistency checks pass.
+- PASS on the VPS (`Node.js v26.15.1`, `pnpm 12.30.0`,
+  `/home/misskey/misskey-release-2026.12.1`): `sha256sum -c`, `git apply`,
+  `pnpm --filter i18n build`, `pnpm --filter misskey-js build`,
+  `pnpm --filter backend exec tsc --noEmit` (0 errors),
+  `NODE_OPTIONS="--max-old-space-size=4096" pnpm --filter frontend exec vue-tsc --noEmit`
+  (0 errors), `pnpm --filter backend exec vitest run --config vitest.config.unit.ts test/unit/misc/portfolio.ts`
+  (6/6 passed), `pnpm --filter frontend exec vitest run test/unit/portfolio.test.ts`
+  (4/4 passed), full `pnpm build`, `pnpm migrate` (`AddPortfolio1798500000000`
+  committed), short restart (`misskey.service` master/worker active on port
+  3000), `/api/meta` returning `2026.12.1-neko.blue.1`, and operator live
+  verification.
+- SKIPPED locally: local `pnpm install`, e2e/federation tests, and
+  migration-schema checks (no local `pnpm` or test PostgreSQL/Redis services
+  are available in the local publication environment).
 
 ### Validation of the 2026.12.1 publication
 

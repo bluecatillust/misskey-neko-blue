@@ -439,6 +439,14 @@ import type {
 	IImportUserListsRequest,
 	IMediaRankingRequest,
 	IMediaRankingResponse,
+	IPortfolioAddFilesRequest,
+	IPortfolioAddFilesResponse,
+	IPortfolioImportRequest,
+	IPortfolioImportResponse,
+	IPortfolioRecentTagsRequest,
+	IPortfolioRecentTagsResponse,
+	IPortfolioUpdateItemsRequest,
+	IPortfolioUpdateItemsResponse,
 	IMoveRequest,
 	IMoveResponse,
 	INotificationsRequest,
@@ -628,6 +636,10 @@ import type {
 	UsersFollowingResponse,
 	UsersGalleryPostsRequest,
 	UsersGalleryPostsResponse,
+	UsersPortfolioItemsRequest,
+	UsersPortfolioItemsResponse,
+	UsersPortfolioTagsRequest,
+	UsersPortfolioTagsResponse,
 	UsersGetFollowingUsersByBirthdayRequest,
 	UsersGetFollowingUsersByBirthdayResponse,
 	UsersGetFrequentlyRepliedUsersRequest,
@@ -966,6 +978,10 @@ export type Endpoints = {
 	'i/import-muting': { req: IImportMutingRequest; res: EmptyResponse };
 	'i/import-user-lists': { req: IImportUserListsRequest; res: EmptyResponse };
 	'i/media-ranking': { req: IMediaRankingRequest; res: IMediaRankingResponse };
+	'i/portfolio/add-files': { req: IPortfolioAddFilesRequest; res: IPortfolioAddFilesResponse };
+	'i/portfolio/import': { req: IPortfolioImportRequest; res: IPortfolioImportResponse };
+	'i/portfolio/recent-tags': { req: IPortfolioRecentTagsRequest; res: IPortfolioRecentTagsResponse };
+	'i/portfolio/update-items': { req: IPortfolioUpdateItemsRequest; res: IPortfolioUpdateItemsResponse };
 	'i/move': { req: IMoveRequest; res: IMoveResponse };
 	'i/notifications': { req: INotificationsRequest; res: INotificationsResponse };
 	'i/notifications-grouped': { req: INotificationsGroupedRequest; res: INotificationsGroupedResponse };
@@ -1089,6 +1105,8 @@ export type Endpoints = {
 	'users/followers': { req: UsersFollowersRequest; res: UsersFollowersResponse };
 	'users/following': { req: UsersFollowingRequest; res: UsersFollowingResponse };
 	'users/gallery/posts': { req: UsersGalleryPostsRequest; res: UsersGalleryPostsResponse };
+	'users/portfolio/items': { req: UsersPortfolioItemsRequest; res: UsersPortfolioItemsResponse };
+	'users/portfolio/tags': { req: UsersPortfolioTagsRequest; res: UsersPortfolioTagsResponse };
 	'users/get-following-users-by-birthday': { req: UsersGetFollowingUsersByBirthdayRequest; res: UsersGetFollowingUsersByBirthdayResponse };
 	'users/get-frequently-replied-users': { req: UsersGetFrequentlyRepliedUsersRequest; res: UsersGetFrequentlyRepliedUsersResponse };
 	'users/lists/create': { req: UsersListsCreateRequest; res: UsersListsCreateResponse };

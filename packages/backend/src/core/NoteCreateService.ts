@@ -56,6 +56,8 @@ import { trackPromise } from '@/misc/promise-tracker.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
 import { CollapsedQueue } from '@/misc/collapsed-queue.js';
 import { CacheService } from '@/core/CacheService.js';
+import { PortfolioService } from '@/core/PortfolioService.js';
+import type { PortfolioNoteInput } from '@/misc/portfolio.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
 import { extractUrlsForKeyWordCheck } from '@/misc/extract-urls-for-keyword-check.js';
 
@@ -189,6 +191,7 @@ type Option = {
 	uri?: string | null;
 	url?: string | null;
 	app?: MiApp | null;
+	portfolio?: PortfolioNoteInput | null;
 };
 
 @Injectable()
@@ -270,6 +273,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 		private utilityService: UtilityService,
 		private userBlockingService: UserBlockingService,
 		private cacheService: CacheService,
+		private portfolioService: PortfolioService,
 	) {
 		this.updateNotesCountQueue = new CollapsedQueue(process.env.NODE_ENV !== 'test' ? 60 * 1000 * 5 : 0, this.collapseNotesCount, this.performUpdateNotesCount);
 	}
@@ -297,6 +301,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 		apMentions?: MinimumUser[] | null;
 		apHashtags?: string[] | null;
 		apEmojis?: string[] | null;
+		portfolio?: PortfolioNoteInput | null;
 	}): Promise<MiNote> {
 		const visibleUsers = data.visibleUserIds.length > 0 ? await this.usersRepository.findBy({
 			id: In(data.visibleUserIds),
@@ -436,6 +441,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 			apMentions: data.apMentions,
 			apHashtags: data.apHashtags,
 			apEmojis: data.apEmojis,
+			portfolio: data.portfolio,
 		});
 	}
 
@@ -773,6 +779,16 @@ export class NoteCreateService implements OnApplicationShutdown {
 		// ハッシュタグ更新
 		if (data.visibility === 'public' || data.visibility === 'home') {
 			this.hashtagService.updateHashtags(user, tags);
+		}
+
+		// 自動ポートフォリオ登録（ローカルユーザー・画像/動画添付時）
+		if (user.host == null && data.files != null && data.files.length > 0) {
+			trackPromise(
+				this.portfolioService.registerFromNote(user, note, data.files, tags, data.portfolio)
+					.catch(err => {
+						console.error('Failed to register portfolio items from note:', err);
+					}),
+			);
 		}
 
 		// Increment notes count (user)

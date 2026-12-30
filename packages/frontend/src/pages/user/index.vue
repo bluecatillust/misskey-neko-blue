@@ -9,6 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<XHome v-if="tab === 'home'" :user="user" :refreshUser="refreshUser" @showMoreFiles="() => { tab = 'files'; }"/>
 		<XNotes v-else-if="tab === 'notes'" :user="user"/>
 		<XFiles v-else-if="tab === 'files'" :user="user"/>
+		<XPortfolio v-else-if="tab === 'portfolio'" :user="user" @refreshUser="refreshUser"/>
 		<XActivity v-else-if="tab === 'activity'" :user="user"/>
 		<XAchievements v-else-if="tab === 'achievements'" :user="user"/>
 		<XReactions v-else-if="tab === 'reactions'" :user="user"/>
@@ -37,6 +38,7 @@ import { serverContext, assertServerContext } from '@/server-context.js';
 const XHome = defineAsyncComponent(() => import('./home.vue'));
 const XNotes = defineAsyncComponent(() => import('./notes.vue'));
 const XFiles = defineAsyncComponent(() => import('./files.vue'));
+const XPortfolio = defineAsyncComponent(() => import('./portfolio.vue'));
 const XActivity = defineAsyncComponent(() => import('./activity.vue'));
 const XAchievements = defineAsyncComponent(() => import('./achievements.vue'));
 const XReactions = defineAsyncComponent(() => import('./reactions.vue'));
@@ -110,7 +112,11 @@ const headerTabs = computed(() => user.value ? [{
 	key: 'files',
 	title: i18n.ts.files,
 	icon: 'ti ti-photo',
-}, {
+}, ...(user.value.host == null && (user.value.portfolioEnabled || ($i && $i.id === user.value.id)) ? [{
+	key: 'portfolio',
+	title: i18n.ts._portfolio.title,
+	icon: 'ti ti-layout-collage',
+}] : []), {
 	key: 'activity',
 	title: i18n.ts.activity,
 	icon: 'ti ti-chart-line',

@@ -182,6 +182,32 @@ export const paramDef = {
 			},
 			required: ['choices'],
 		},
+		portfolio: {
+			type: 'object',
+			nullable: true,
+			properties: {
+				enabled: { type: 'boolean' },
+				tags: {
+					type: 'array',
+					maxItems: 20,
+					items: { type: 'string', minLength: 1, maxLength: 64 },
+				},
+				fileOverrides: {
+					type: 'object',
+					additionalProperties: {
+						type: 'object',
+						properties: {
+							exclude: { type: 'boolean' },
+							tags: {
+								type: 'array',
+								maxItems: 20,
+								items: { type: 'string', minLength: 1, maxLength: 64 },
+							},
+						},
+					},
+				},
+			},
+		},
 	},
 	// (re)note with text, files and poll are optional
 	if: {
@@ -241,6 +267,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					apMentions: ps.noExtractMentions ? [] : undefined,
 					apHashtags: ps.noExtractHashtags ? [] : undefined,
 					apEmojis: ps.noExtractEmojis ? [] : undefined,
+					portfolio: ps.portfolio ?? undefined,
 				});
 
 				return {

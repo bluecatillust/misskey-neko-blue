@@ -556,6 +556,7 @@ export class UserEntityService implements OnModuleInit {
 				pinnedPageId: profile!.pinnedPageId,
 				pinnedPage: profile!.pinnedPageId ? this.pageEntityService.pack(profile!.pinnedPageId, me) : null,
 				publicReactions: this.isLocalUser(user) ? profile!.publicReactions : false, // https://github.com/misskey-dev/misskey/issues/12964
+				portfolioEnabled: this.isLocalUser(user) ? profile!.portfolioEnabled : false,
 				followersVisibility: profile!.followersVisibility,
 				followingVisibility: profile!.followingVisibility,
 				chatScope: user.chatScope,
@@ -592,6 +593,8 @@ export class UserEntityService implements OnModuleInit {
 				receiveAnnouncementEmail: profile!.receiveAnnouncementEmail,
 				alwaysMarkNsfw: profile!.alwaysMarkNsfw,
 				autoSensitive: profile!.autoSensitive,
+				portfolioIncludeHome: profile!.portfolioIncludeHome,
+				portfolioAutoHashtag: profile!.portfolioAutoHashtag,
 				carefulBot: profile!.carefulBot,
 				autoAcceptFollowed: profile!.autoAcceptFollowed,
 				followApprovalLocalSeconds: profile!.followApprovalLocalSeconds,

@@ -101,6 +101,21 @@ export class MiUserProfile {
 	})
 	public publicReactions: boolean;
 
+	@Column('boolean', {
+		default: false,
+	})
+	public portfolioEnabled: boolean;
+
+	@Column('boolean', {
+		default: false,
+	})
+	public portfolioIncludeHome: boolean;
+
+	@Column('boolean', {
+		default: true,
+	})
+	public portfolioAutoHashtag: boolean;
+
 	@Column('enum', {
 		enum: followingVisibilities,
 		default: 'public',
