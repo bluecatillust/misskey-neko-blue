@@ -14093,4 +14093,18 @@ export interface Locale extends ILocale {
         "worksCountLabel": ParameterizedString<"count">;
         "tagsCountLabel": ParameterizedString<"count">;
     };
+    "_newYearGreeting": {
+        /**
+         * あけましておめでとうございます！
+         */
+        "title": string;
+        /**
+         * 今年も {instance} をよろしくお願いします！
+         */
+        "subtitleWithInstance": ParameterizedString<"instance">;
+        /**
+         * 今年もよろしくお願いします！
+         */
+        "subtitleGeneric": string;
+    };
 }

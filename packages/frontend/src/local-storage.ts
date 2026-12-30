@@ -6,6 +6,7 @@
 export type Keys = (
 	'v' |
 	'lastVersion' |
+	'newYearGreetingSeenYear' |
 	'instance' |
 	'instanceCachedAt' |
 	'account' |

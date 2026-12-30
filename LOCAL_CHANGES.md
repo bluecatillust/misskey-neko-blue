@@ -1515,6 +1515,58 @@ errors), `NODE_OPTIONS="--max-old-space-size=4096" pnpm --filter frontend exec v
 `scripts/check-spdx.mjs` (2,617 files), `git diff --check`, and Node.js v26.15.1
 syntax/locale verification also pass.
 
+### Add annual New Year first-visit greeting modal with festive effect (`2026.12.1-neko.blue.1.2`)
+
+Files:
+
+- `locales/ja-JP.yml`
+- `packages/i18n/src/autogen/locale.ts`
+- `packages/frontend/src/local-storage.ts`
+- `packages/frontend/src/boot/main-boot.ts`
+- `packages/frontend/src/utility/new-year-greeting.ts`
+- `packages/frontend/src/components/MkNewYearGreeting.vue`
+- `packages/frontend/test/unit/new-year-greeting.test.ts`
+
+Adds an annual New Year first-visit greeting dialog for signed-in users while
+keeping root `package.json` version at `2026.12.1-neko.blue.1` and requiring no
+backend changes or database migrations:
+
+- JST schedule and once-per-year browser tracking (`new-year-greeting.ts`,
+  `local-storage.ts`, `main-boot.ts`):
+  - Displays on page load during **Jan 1 00:00 through Jan 8 23:59 JST**
+    (matching the `new-year` limited-time seasonal media effect schedule),
+    excluding `/miauth` paths.
+  - Persists the shown year in `localStorage` (`newYearGreetingSeenYear`) so
+    each browser displays the greeting once per year and resets automatically the
+    next year.
+  - Supports `?newYearGreeting=1` (`true`/`yes`) as a preview query parameter
+    that displays the greeting outside the active window or when already seen
+    without overwriting `localStorage` (previewing in December displays the
+    upcoming year).
+  - Sequences startup dialogs so that when both the New Year greeting and
+    `MkUpdated` (client update dialog) qualify on the same visit, the New Year
+    greeting appears first and `MkUpdated` opens immediately after it closes.
+- Festive dialog and fullscreen effect reuse (`MkNewYearGreeting.vue`):
+  - Displays the sparkled title (`あけましておめでとうございます！`), dynamic year
+    heading (`🎍 {year} 🎍`), instance-aware subtitle (e.g.
+    `今年も {instance} をよろしくお願いします！` with a generic fallback), and
+    the `わかった` close button (`i18n.ts.gotIt`). Closes on the button, backdrop
+    click, or `Esc` key.
+  - Reuses `MkMediaEffectOverlay` in a top-most `pointer-events: none`
+    fullscreen layer (`mode="lightbox"`, `{ kind: 'seasonal-limited',
+    seasonalId: 'new-year', intensity: 'vivid' }`) with an opening burst, pauses
+    any active background seasonal screen effect via
+    `acquireSeasonalEffectPause()` while open, fades out cleanly on close, and
+    suppresses effect playback when `prefer.s.animation` is disabled or
+    `prefers-reduced-motion: reduce` is active.
+
+Validation (`2026.12.1-neko.blue.1.2`): Local `scripts/check-spdx.mjs` (2,620
+files), `git diff --check`, Node.js v26.15.1 direct assertions covering all
+`new-year-greeting.ts` cases, TypeScript/Vue `<script setup>` syntax checks, and
+`ja-JP.yml` / `locale.ts` consistency checks pass. VPS build, full `i18n` /
+`frontend` typecheck, Vitest (`new-year-greeting.test.ts`), and live browser
+verification are performed when deploying to the VPS.
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.12.1.

@@ -3830,3 +3830,7 @@ _portfolio:
   deleteSingleConfirm: "この作品をポートフォリオから削除しますか？（ドライブのファイルや元のノートは削除されません）"
   worksCountLabel: "{count} 作品"
   tagsCountLabel: "{count} タグ"
+_newYearGreeting:
+  title: "あけましておめでとうございます！"
+  subtitleWithInstance: "今年も {instance} をよろしくお願いします！"
+  subtitleGeneric: "今年もよろしくお願いします！"

@@ -31,6 +31,7 @@ import { unisonReload } from '@/utility/unison-reload.js';
 import { isBirthday } from '@/utility/is-birthday.js';
 import { resolveSeasonalScreenEffect } from '@/utility/seasonal-effect.js';
 import { registerSeasonalScreenEffectController } from '@/utility/seasonal-effect-controller.js';
+import { NEW_YEAR_GREETING_STORAGE_KEY, resolveNewYearGreetingDecision } from '@/utility/new-year-greeting.js';
 
 export async function mainBoot() {
 	const { isClientUpdated, lastVersion } = await common(async () => {
@@ -66,10 +67,35 @@ export async function mainBoot() {
 	reactionPicker.init();
 	emojiPicker.init();
 
-	if (isClientUpdated && $i) {
-		const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkUpdated.vue')), {}, {
-			closed: () => dispose(),
+	if ($i) {
+		const showUpdatedDialog = () => {
+			if (!isClientUpdated) return;
+			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkUpdated.vue')), {}, {
+				closed: () => dispose(),
+			});
+		};
+
+		const newYearDecision = resolveNewYearGreetingDecision({
+			seenYear: miLocalStorage.getItem(NEW_YEAR_GREETING_STORAGE_KEY),
+			search: window.location.search,
+			pathname: window.location.pathname,
 		});
+
+		if (newYearDecision.shouldShow) {
+			if (!newYearDecision.isPreview) {
+				miLocalStorage.setItem(NEW_YEAR_GREETING_STORAGE_KEY, String(newYearDecision.year));
+			}
+			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkNewYearGreeting.vue')), {
+				year: newYearDecision.year,
+			}, {
+				closed: () => {
+					dispose();
+					showUpdatedDialog();
+				},
+			});
+		} else {
+			showUpdatedDialog();
+		}
 	}
 
 	try {
