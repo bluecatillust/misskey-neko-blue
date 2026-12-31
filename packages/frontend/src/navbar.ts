@@ -116,6 +116,12 @@ export const navbarItemDef = reactive<{
 		icon: 'ti ti-icons',
 		to: '/gallery',
 	},
+	portfolio: {
+		title: i18n.ts._portfolio.title,
+		icon: 'ti ti-layout-collage',
+		show: computed(() => $i != null),
+		to: $i ? `/@${$i.username}/portfolio` : undefined,
+	},
 	clips: {
 		title: i18n.ts.clip,
 		icon: 'ti ti-paperclip',

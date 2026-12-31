@@ -6,11 +6,14 @@
 import { describe, expect, test } from 'vitest';
 import {
 	buildPortfolioShareUrl,
+	getJustifiedItemStyle,
+	getMagazineTileVariant,
 	getPortfolioImageSrc,
 	isPortfolioItemMasked,
 	isPortfolioMediaFile,
 	mergeRecentPortfolioTags,
 	normalizePortfolioTags,
+	parsePortfolioStateFromSearch,
 	parsePortfolioTagsFromSearch,
 } from '@/utility/portfolio.js';
 
@@ -24,13 +27,50 @@ describe('portfolio frontend utility', () => {
 		)).toEqual(['c', 'F', 'A', 'B', 'D']);
 	});
 
-	test('builds and parses multi-tag share URLs', () => {
-		const url = buildPortfolioShareUrl('https://neko.blue/', 'bluecat', ['ミケちゃん', '衣装差分']);
-		expect(url).toBe('https://neko.blue/@bluecat/portfolio?tag=%E3%83%9F%E3%82%B1%E3%81%A1%E3%82%83%E3%82%93&tag=%E8%A1%A3%E8%A3%85%E5%B7%AE%E5%88%86');
+	test('builds and parses share URLs with tags, sort, and layout', () => {
+		const url = buildPortfolioShareUrl('https://neko.blue/', 'bluecat', ['ミケちゃん', '衣装差分'], {
+			sort: 'reactions',
+			layout: 'magazine',
+		});
+		expect(url).toBe('https://neko.blue/@bluecat/portfolio?tag=%E3%83%9F%E3%82%B1%E3%81%A1%E3%82%83%E3%82%93&tag=%E8%A1%A3%E8%A3%85%E5%B7%AE%E5%88%86&sort=reactions&layout=magazine');
 
-		const parsed = parsePortfolioTagsFromSearch(new URL(url).search);
-		expect(parsed).toEqual(['ミケちゃん', '衣装差分']);
-		expect(buildPortfolioShareUrl('https://neko.blue', 'bluecat', [])).toBe('https://neko.blue/@bluecat/portfolio');
+		const parsedTags = parsePortfolioTagsFromSearch(new URL(url).search);
+		expect(parsedTags).toEqual(['ミケちゃん', '衣装差分']);
+
+		const parsedState = parsePortfolioStateFromSearch(new URL(url).search);
+		expect(parsedState).toEqual({
+			tags: ['ミケちゃん', '衣装差分'],
+			sort: 'reactions',
+			layout: 'magazine',
+		});
+
+		const withDefaults = buildPortfolioShareUrl('https://neko.blue', 'bluecat', [], {
+			sort: 'newest',
+			layout: 'masonry',
+			includeDefaults: true,
+		});
+		expect(withDefaults).toBe('https://neko.blue/@bluecat/portfolio?sort=newest&layout=masonry');
+
+		const invalidState = parsePortfolioStateFromSearch('?sort=unknown&layout=invalid');
+		expect(invalidState).toEqual({
+			tags: [],
+			sort: 'newest',
+			layout: 'masonry',
+		});
+	});
+
+	test('computes magazine tile variants and justified row styles', () => {
+		expect(getMagazineTileVariant(0)).toBe('hero');
+		expect(getMagazineTileVariant(5)).toBe('wide');
+		expect(getMagazineTileVariant(7)).toBe('tall');
+		expect(getMagazineTileVariant(1)).toBe('normal');
+
+		const style = getJustifiedItemStyle({ properties: { width: 1600, height: 800 } }, 240);
+		expect(style).toEqual({
+			flexGrow: '200',
+			flexBasis: '480px',
+			aspectRatio: '2',
+		});
 	});
 
 	test('evaluates sensitive and CW masking independently of login state', () => {

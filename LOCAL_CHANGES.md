@@ -1515,6 +1515,47 @@ errors), `NODE_OPTIONS="--max-old-space-size=4096" pnpm --filter frontend exec v
 `scripts/check-spdx.mjs` (2,617 files), `git diff --check`, and Node.js v26.15.1
 syntax/locale verification also pass.
 
+#### Portfolio follow-up: designer layouts, shareable URL state, sensitive icon, centered modal, and More menu entry (`2026.12.1-neko.blue.1.3`)
+
+Files:
+
+- `locales/ja-JP.yml`
+- `packages/i18n/src/autogen/locale.ts`
+- `packages/frontend/src/navbar.ts`
+- `packages/frontend/src/utility/portfolio.ts`
+- `packages/frontend/src/components/MkPortfolioDetailModal.vue`
+- `packages/frontend/src/pages/user/portfolio.vue`
+- `packages/frontend/test/unit/portfolio.test.ts`
+
+Frontend-only UX polish while keeping root `package.json` version at
+`2026.12.1-neko.blue.1` and requiring no backend or database migration changes:
+
+- Replaced the text `NSFW` badge on revealed sensitive portfolio cards with the
+  same warning eye-exclamation icon (`ti-eye-exclamation`) used on regular
+  media posts (`MkMediaImage`).
+- Extended portfolio URL state sync and share links (`/@user/portfolio`) to
+  include `sort` and `layout` parameters alongside `tag`, restoring all three
+  automatically on page load and including them when copying the share URL.
+- Added three designer-oriented display layouts alongside Masonry and square
+  grid: **Magazine** (editorial bento grid with 2x2 hero, 2x1 wide, and 1x2
+  tall rhythm), **Museum** (uncropped matted frame cards with gallery plate
+  captions and numbering), and **Justified** (aspect-ratio-preserving
+  row-aligned layout).
+- Fixed desktop left-alignment of `MkPortfolioDetailModal` inside `MkModal`'s
+  flex dialog container by adding `margin: auto` to `.dialog`.
+- Added a `portfolio` shortcut right after `gallery` in `navbar.ts` so signed-in
+  users see the Portfolio icon immediately after Gallery in the "More" launchpad
+  menu (and can also pin it to the navbar).
+
+Validation (`2026.12.1-neko.blue.1.3`; VPS patch SHA-256
+`262c74d0e426437c72627a694b196673fe73e6077c9949738f9d28816d31a003`): PASS locally
+for `scripts/check-spdx.mjs` (2,620 files), `git diff --check`, clean `HEAD`
+`git apply --check`, `ja-JP.yml` / `locale.ts` consistency (89 keys),
+TypeScript / Vue `<script setup>` parsing, and Node.js v26.15.1 runtime
+assertions for URL state parsing/building, magazine tile variants, and justified
+layout styles. VPS `i18n` / `frontend` build, `vue-tsc`, and live browser
+verification are performed when applying the patch on the VPS.
+
 ### Add annual New Year first-visit greeting modal with festive effect (`2026.12.1-neko.blue.1.2`)
 
 Files:

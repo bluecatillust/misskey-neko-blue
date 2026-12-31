@@ -458,6 +458,7 @@ onUnmounted(() => {
 
 <style lang="scss" module>
 .dialog {
+	margin: auto;
 	display: flex;
 	width: min(1160px, 95vw);
 	height: min(840px, 91vh);

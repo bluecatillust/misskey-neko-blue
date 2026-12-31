@@ -14045,6 +14045,9 @@ export interface Locale extends ILocale {
         "sortReactions": string;
         "layoutMasonry": string;
         "layoutSquare": string;
+        "layoutMagazine": string;
+        "layoutMuseum": string;
+        "layoutJustified": string;
         "revealAllSensitive": string;
         "copyShareUrl": string;
         "urlCopied": string;

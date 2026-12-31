@@ -103,25 +103,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</button>
 						</div>
 
-						<!-- Layout pill segment -->
-						<div :class="$style.pillSegment" role="group">
+						<!-- Layout pill segment (5 designer modes) -->
+						<div :class="[$style.pillSegment, $style.layoutSegment]" role="group">
 							<button
+								v-for="opt in layoutOptions"
+								:key="opt.key"
 								type="button"
 								class="_button"
-								:class="[$style.pillSegBtn, $style.pillIconBtn, { [$style.pillSegActive]: layout === 'masonry' }]"
-								:title="i18n.ts._portfolio.layoutMasonry"
-								@click="layout = 'masonry'"
+								:class="[$style.pillSegBtn, $style.layoutBtn, { [$style.pillSegActive]: layout === opt.key }]"
+								:title="opt.label"
+								@click="layout = opt.key"
 							>
-								<i class="ti ti-layout-collage"></i>
-							</button>
-							<button
-								type="button"
-								class="_button"
-								:class="[$style.pillSegBtn, $style.pillIconBtn, { [$style.pillSegActive]: layout === 'square' }]"
-								:title="i18n.ts._portfolio.layoutSquare"
-								@click="layout = 'square'"
-							>
-								<i class="ti ti-layout-grid"></i>
+								<i :class="opt.icon"></i>
+								<span :class="$style.layoutBtnLabel">{{ opt.label }}</span>
 							</button>
 						</div>
 					</div>
@@ -213,7 +207,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</div>
 								<div :class="$style.topLeftBadges">
 									<span :class="[$style.glassBadge, $style.pinBadge]"><i class="ti ti-pin"></i></span>
-									<span v-if="!isMasked(item) && item.file.isSensitive" :class="$style.glassBadge">NSFW</span>
+									<span
+										v-if="!isMasked(item) && item.file.isSensitive"
+										:class="[$style.glassBadge, $style.sensitiveBadge]"
+										:title="i18n.ts._portfolio.sensitiveLabel"
+									><i class="ti ti-eye-exclamation"></i></span>
 									<span v-else-if="!isMasked(item) && item.note?.cw" :class="$style.glassBadge">CW</span>
 								</div>
 								<div :class="$style.topRightBadges">
@@ -250,32 +248,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<div>{{ selectedTags.length > 0 ? i18n.ts._portfolio.emptyFiltered : i18n.ts._portfolio.empty }}</div>
 					</div>
 
-					<div v-else :class="layout === 'masonry' ? $style.masonryGrid : $style.squareGrid">
+					<div v-else :class="gridContainerClass">
 						<div
-							v-for="item in items"
+							v-for="(item, idx) in items"
 							:key="item.id"
-							:class="[
-								$style.card,
-								layout === 'masonry' ? $style.masonryCard : $style.squareCard,
-								{ [$style.cardSelected]: selectedIds.has(item.id) },
-							]"
+							:class="getCardClasses(item, idx)"
+							:style="layout === 'justified' ? getJustifiedStyle(item) : undefined"
 							@click="onCardClick(item)"
 						>
-							<div :class="$style.cardMedia" :style="layout === 'masonry' ? getAspectStyle(item) : undefined">
+							<div :class="[$style.cardMedia, { [$style.museumFrame]: layout === 'museum' }]" :style="getMediaBoxStyle(item)">
 								<MkImgWithBlurhash
 									v-if="isMasked(item) && item.file.blurhash"
 									:hash="item.file.blurhash"
 									:src="null"
 									:forceBlurhash="true"
-									:cover="true"
-									:class="$style.thumbImg"
+									:cover="layout !== 'museum'"
+									:class="[$style.thumbImg, { [$style.museumImg]: layout === 'museum' }]"
 								/>
 								<img
 									v-else
 									:src="getCardSrc(item)"
 									:alt="item.file.comment || item.file.name"
 									loading="lazy"
-									:class="[$style.thumbImg, { [$style.blurred]: isMasked(item) }]"
+									:class="[$style.thumbImg, { [$style.museumImg]: layout === 'museum', [$style.blurred]: isMasked(item) }]"
 								/>
 								<MkMediaEffectOverlay
 									v-if="!isMasked(item) && getMediaEffect(item) != null"
@@ -293,7 +288,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</div>
 								<div :class="$style.topLeftBadges">
 									<span v-if="item.isPinned" :class="[$style.glassBadge, $style.pinBadge]"><i class="ti ti-pin"></i></span>
-									<span v-if="!isMasked(item) && item.file.isSensitive" :class="$style.glassBadge">NSFW</span>
+									<span
+										v-if="!isMasked(item) && item.file.isSensitive"
+										:class="[$style.glassBadge, $style.sensitiveBadge]"
+										:title="i18n.ts._portfolio.sensitiveLabel"
+									><i class="ti ti-eye-exclamation"></i></span>
 									<span v-else-if="!isMasked(item) && item.note?.cw" :class="$style.glassBadge">CW</span>
 								</div>
 								<div :class="$style.topRightBadges">
@@ -302,7 +301,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 										<i v-if="selectedIds.has(item.id)" class="ti ti-check"></i>
 									</span>
 								</div>
-								<div v-if="!isMasked(item)" :class="$style.hoverFooter">
+								<div v-if="!isMasked(item) && layout !== 'museum'" :class="$style.hoverFooter">
 									<div v-if="item.tags.length > 0" :class="$style.hoverTags">
 										<span v-for="tg in item.tags.slice(0, 3)" :key="tg" :class="$style.hoverTag">#{{ tg }}</span>
 									</div>
@@ -310,6 +309,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 										<span v-if="item.noteId != null" :class="$style.metaItem"><i class="ti ti-mood-happy"></i> {{ item.reactionCount }}</span>
 										<MkTime :time="item.sortDate"/>
 									</div>
+								</div>
+							</div>
+
+							<!-- Museum Gallery Plate Caption -->
+							<div v-if="layout === 'museum'" :class="$style.museumPlate">
+								<div :class="$style.museumPlateTop">
+									<span :class="$style.museumNumber">No.{{ String(idx + 1).padStart(2, '0') }}</span>
+									<div :class="$style.museumMeta">
+										<span v-if="item.noteId != null" :class="$style.metaItem"><i class="ti ti-mood-happy"></i> {{ item.reactionCount }}</span>
+										<MkTime :time="item.sortDate"/>
+									</div>
+								</div>
+								<div v-if="item.tags.length > 0" :class="$style.museumTags">
+									<span v-for="tg in item.tags.slice(0, 4)" :key="tg" :class="$style.museumTag">#{{ tg }}</span>
 								</div>
 							</div>
 						</div>
@@ -356,7 +369,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, useCssModule, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import MkButton from '@/components/MkButton.vue';
 import MkImgWithBlurhash from '@/components/MkImgWithBlurhash.vue';
@@ -373,10 +386,12 @@ import { getDriveFileMediaEffect } from '@/utility/media-effect.js';
 import { getStaticImageUrl } from '@/utility/media-proxy.js';
 import {
 	buildPortfolioShareUrl,
+	getJustifiedItemStyle,
+	getMagazineTileVariant,
 	getPortfolioImageSrc,
 	isPortfolioItemMasked,
 	isPortfolioMediaFile,
-	parsePortfolioTagsFromSearch,
+	parsePortfolioStateFromSearch,
 	type PortfolioItem,
 	type PortfolioLayout,
 	type PortfolioSort,
@@ -393,16 +408,20 @@ const emit = defineEmits<{
 	(ev: 'refreshUser'): void;
 }>();
 
+const $style = useCssModule();
+
+const initialState = parsePortfolioStateFromSearch(window.location.search);
+
 const isOwner = computed(() => $i != null && $i.id === props.user.id && props.user.host == null);
 const localPortfolioEnabled = ref<boolean | null>(null);
 const isPortfolioEnabled = computed(() => localPortfolioEnabled.value ?? Boolean(props.user.portfolioEnabled));
 
-const sort = ref<PortfolioSort>('newest');
-const layout = ref<PortfolioLayout>('masonry');
+const sort = ref<PortfolioSort>(initialState.sort);
+const layout = ref<PortfolioLayout>(initialState.layout);
 const revealAllSensitive = ref(false);
 const manageMode = ref(false);
 
-const selectedTags = ref<string[]>(parsePortfolioTagsFromSearch(window.location.search));
+const selectedTags = ref<string[]>(initialState.tags);
 const tags = ref<PortfolioTagSummary[]>([]);
 const recentTags = ref<string[]>([]);
 const pinnedItems = ref<PortfolioItem[]>([]);
@@ -419,6 +438,72 @@ const enabling = ref(false);
 const bulkBusy = ref(false);
 
 const hasMore = computed(() => items.value.length < totalCount.value);
+
+const layoutOptions = computed<{ key: PortfolioLayout; label: string; icon: string; }[]>(() => [
+	{ key: 'masonry', label: i18n.ts._portfolio.layoutMasonry, icon: 'ti ti-layout-collage' },
+	{ key: 'square', label: i18n.ts._portfolio.layoutSquare, icon: 'ti ti-layout-grid' },
+	{ key: 'magazine', label: i18n.ts._portfolio.layoutMagazine, icon: 'ti ti-apps' },
+	{ key: 'museum', label: i18n.ts._portfolio.layoutMuseum, icon: 'ti ti-photo' },
+	{ key: 'justified', label: i18n.ts._portfolio.layoutJustified, icon: 'ti ti-columns' },
+]);
+
+const gridContainerClass = computed(() => {
+	switch (layout.value) {
+		case 'square':
+			return $style.squareGrid;
+		case 'magazine':
+			return $style.magazineGrid;
+		case 'museum':
+			return $style.museumGrid;
+		case 'justified':
+			return $style.justifiedGrid;
+		case 'masonry':
+		default:
+			return $style.masonryGrid;
+	}
+});
+
+function getCardClasses(item: PortfolioItem, idx: number): (string | Record<string, boolean>)[] {
+	const classes: (string | Record<string, boolean>)[] = [
+		$style.card,
+		{ [$style.cardSelected]: selectedIds.value.has(item.id) },
+	];
+	if (layout.value === 'masonry') {
+		classes.push($style.masonryCard);
+	} else if (layout.value === 'square') {
+		classes.push($style.squareCard);
+	} else if (layout.value === 'magazine') {
+		classes.push($style.magazineCard);
+		const variant = getMagazineTileVariant(idx);
+		if (variant === 'hero') classes.push($style.magazineHero);
+		else if (variant === 'wide') classes.push($style.magazineWide);
+		else if (variant === 'tall') classes.push($style.magazineTall);
+	} else if (layout.value === 'museum') {
+		classes.push($style.museumCard);
+	} else if (layout.value === 'justified') {
+		classes.push($style.justifiedCard);
+	}
+	return classes;
+}
+
+function getJustifiedStyle(item: PortfolioItem): Record<string, string> {
+	const s = getJustifiedItemStyle(item.file, 240);
+	return {
+		flexGrow: s.flexGrow,
+		flexBasis: s.flexBasis,
+	};
+}
+
+function getMediaBoxStyle(item: PortfolioItem): Record<string, string> | undefined {
+	if (layout.value === 'masonry') {
+		return getAspectStyle(item);
+	}
+	if (layout.value === 'justified') {
+		const s = getJustifiedItemStyle(item.file, 240);
+		return { aspectRatio: s.aspectRatio };
+	}
+	return undefined;
+}
 
 function isTagSelected(tag: string): boolean {
 	const key = tag.toLowerCase();
@@ -454,9 +539,12 @@ function getAspectStyle(item: PortfolioItem): Record<string, string> | undefined
 	return { aspectRatio: '1 / 1' };
 }
 
-function syncUrlWithTags(): void {
+function syncUrlWithState(): void {
 	if (!window.location.pathname.endsWith('/portfolio')) return;
-	const nextUrl = buildPortfolioShareUrl(window.location.origin, props.user.username, selectedTags.value);
+	const nextUrl = buildPortfolioShareUrl(window.location.origin, props.user.username, selectedTags.value, {
+		sort: sort.value,
+		layout: layout.value,
+	});
 	const parsed = new URL(nextUrl);
 	window.history.replaceState(window.history.state, '', `${parsed.pathname}${parsed.search}`);
 }
@@ -541,14 +629,14 @@ function toggleFilterTag(tag: string): void {
 	} else {
 		selectedTags.value = [...selectedTags.value, tag];
 	}
-	syncUrlWithTags();
+	syncUrlWithState();
 	void fetchAll(true);
 }
 
 function clearFilterTags(): void {
 	if (selectedTags.value.length === 0) return;
 	selectedTags.value = [];
-	syncUrlWithTags();
+	syncUrlWithState();
 	void fetchAll(true);
 }
 
@@ -568,7 +656,11 @@ function clearSelection(): void {
 }
 
 function copyShareUrl(): void {
-	const shareUrl = buildPortfolioShareUrl(window.location.origin, props.user.username, selectedTags.value);
+	const shareUrl = buildPortfolioShareUrl(window.location.origin, props.user.username, selectedTags.value, {
+		sort: sort.value,
+		layout: layout.value,
+		includeDefaults: true,
+	});
 	copyToClipboard(shareUrl);
 	os.success();
 }
@@ -609,7 +701,7 @@ async function openDetailModal(item: PortfolioItem): Promise<void> {
 		{
 			selectTag: (tag: string) => {
 				selectedTags.value = [tag];
-				syncUrlWithTags();
+				syncUrlWithState();
 				void fetchAll(true);
 			},
 			itemUpdated: (updated: PortfolioItem) => {
@@ -773,7 +865,12 @@ async function enablePortfolio(withImport: boolean): Promise<void> {
 }
 
 watch(sort, () => {
+	syncUrlWithState();
 	void fetchAll(true);
+});
+
+watch(layout, () => {
+	syncUrlWithState();
 });
 
 watch(() => props.user.id, () => {
@@ -781,7 +878,10 @@ watch(() => props.user.id, () => {
 	revealedIds.value = new Set();
 	selectedIds.value = new Set();
 	manageMode.value = false;
-	selectedTags.value = parsePortfolioTagsFromSearch(window.location.search);
+	const parsed = parsePortfolioStateFromSearch(window.location.search);
+	selectedTags.value = parsed.tags;
+	sort.value = parsed.sort;
+	layout.value = parsed.layout;
 	void Promise.all([fetchRecentTags(), fetchAll(true)]);
 });
 
@@ -999,34 +1099,48 @@ onMounted(() => {
 
 .pillSegment {
 	display: inline-flex;
+	flex-wrap: wrap;
 	padding: 3px;
 	border-radius: 999px;
 	background: var(--MI_THEME-bg);
 	border: solid 1px var(--MI_THEME-divider);
 }
 
+.layoutSegment {
+	border-radius: 14px;
+}
+
 .pillSegBtn {
-	padding: 5px 13px;
+	padding: 5px 12px;
 	border-radius: 999px;
 	font-size: 0.82em;
 	font-weight: 600;
 	color: var(--MI_THEME-fg);
 	opacity: 0.72;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
 	transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease;
 
 	&:hover {
 		opacity: 1;
 	}
 
-	&.pillIconBtn {
-		padding: 5px 10px;
-		font-size: 0.95em;
-	}
-
 	&.pillSegActive {
 		background: var(--MI_THEME-accent);
 		color: var(--MI_THEME-fgOnAccent);
 		opacity: 1;
+	}
+}
+
+.layoutBtn {
+	border-radius: 10px;
+	padding: 5px 10px;
+}
+
+.layoutBtnLabel {
+	@media (max-width: 720px) {
+		display: none;
 	}
 }
 
@@ -1170,7 +1284,7 @@ onMounted(() => {
 	opacity: 0.6;
 }
 
-/* ---------- Grids ---------- */
+/* ---------- Grids (5 Designer Modes) ---------- */
 .featuredGrid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -1205,6 +1319,54 @@ onMounted(() => {
 	}
 }
 
+.magazineGrid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-auto-rows: 170px;
+	grid-auto-flow: dense;
+	gap: 12px;
+
+	@media (min-width: 680px) {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-auto-rows: 200px;
+		gap: 14px;
+	}
+
+	@media (min-width: 1020px) {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-auto-rows: 215px;
+		gap: 16px;
+	}
+}
+
+.museumGrid {
+	display: grid;
+	grid-template-columns: repeat(1, minmax(0, 1fr));
+	gap: 20px;
+
+	@media (min-width: 600px) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 22px;
+	}
+
+	@media (min-width: 980px) {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 26px;
+	}
+}
+
+.justifiedGrid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+
+	&::after {
+		content: '';
+		flex-grow: 999999;
+		min-width: 120px;
+	}
+}
+
 /* ---------- Artwork Cards ---------- */
 .card {
 	position: relative;
@@ -1222,6 +1384,39 @@ onMounted(() => {
 
 	&.squareCard .cardMedia {
 		aspect-ratio: 1 / 1;
+	}
+
+	&.magazineCard {
+		.cardMedia {
+			height: 100%;
+		}
+	}
+
+	&.magazineHero {
+		grid-column: span 2;
+		grid-row: span 2;
+	}
+
+	&.magazineWide {
+		grid-column: span 2;
+	}
+
+	&.magazineTall {
+		grid-row: span 2;
+	}
+
+	&.museumCard {
+		display: flex;
+		flex-direction: column;
+		border-radius: 16px;
+		padding: 16px 16px 14px;
+		background: var(--MI_THEME-panel);
+		box-shadow: 0 6px 22px rgba(0, 0, 0, 0.08);
+	}
+
+	&.justifiedCard {
+		min-width: 150px;
+		max-width: 100%;
 	}
 
 	&.featuredCard {
@@ -1246,6 +1441,10 @@ onMounted(() => {
 			transform: scale(1.045);
 		}
 
+		.museumImg:not(.blurred) {
+			transform: scale(1.02);
+		}
+
 		.hoverFooter {
 			opacity: 1;
 		}
@@ -1257,6 +1456,17 @@ onMounted(() => {
 	width: 100%;
 	overflow: hidden;
 	background: var(--MI_THEME-bg);
+
+	&.museumFrame {
+		aspect-ratio: 4 / 3;
+		border-radius: 10px;
+		padding: 12px;
+		box-sizing: border-box;
+		border: solid 1px var(--MI_THEME-divider);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
 }
 
 .thumbImg {
@@ -1266,10 +1476,62 @@ onMounted(() => {
 	display: block;
 	transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 
+	&.museumImg {
+		object-fit: contain;
+		border-radius: 6px;
+		filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.18));
+	}
+
 	&.blurred {
 		filter: blur(22px) saturate(1.1);
 		transform: scale(1.14);
 	}
+}
+
+/* ---------- Museum Caption Plate ---------- */
+.museumPlate {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding-top: 12px;
+	font-size: 0.8em;
+}
+
+.museumPlateTop {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.museumNumber {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 0.88em;
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	color: var(--MI_THEME-accent);
+}
+
+.museumMeta {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	opacity: 0.72;
+}
+
+.museumTags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+}
+
+.museumTag {
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var(--MI_THEME-bg);
+	border: solid 1px var(--MI_THEME-divider);
+	font-size: 0.9em;
+	opacity: 0.88;
 }
 
 .effectOverlay {
@@ -1358,6 +1620,12 @@ onMounted(() => {
 
 .pinBadge {
 	color: #fde68a;
+}
+
+.sensitiveBadge {
+	color: var(--MI_THEME-warn);
+	padding: 3px 7px;
+	font-size: 0.86em;
 }
 
 .checkboxBadge {

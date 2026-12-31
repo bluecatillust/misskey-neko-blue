@@ -13,7 +13,11 @@ export const PORTFOLIO_MAX_PINNED = 8;
 export type PortfolioItem = Misskey.entities.UsersPortfolioItemsResponse['items'][number];
 export type PortfolioTagSummary = Misskey.entities.UsersPortfolioTagsResponse[number];
 export type PortfolioSort = 'newest' | 'oldest' | 'reactions';
-export type PortfolioLayout = 'masonry' | 'square';
+export type PortfolioLayout = 'masonry' | 'square' | 'magazine' | 'museum' | 'justified';
+export type MagazineTileVariant = 'hero' | 'wide' | 'tall' | 'normal';
+
+const VALID_SORTS = new Set<PortfolioSort>(['newest', 'oldest', 'reactions']);
+const VALID_LAYOUTS = new Set<PortfolioLayout>(['masonry', 'square', 'magazine', 'museum', 'justified']);
 
 export function isPortfolioMediaFile(file: Pick<Misskey.entities.DriveFile, 'type'>): boolean {
 	return file.type.startsWith('image/') || file.type.startsWith('video/');
@@ -77,12 +81,71 @@ export function parsePortfolioTagsFromSearch(search: string): string[] {
 	return normalizePortfolioTags(split);
 }
 
-export function buildPortfolioShareUrl(origin: string, username: string, tags: readonly string[]): string {
+export function parsePortfolioStateFromSearch(search: string): {
+	tags: string[];
+	sort: PortfolioSort;
+	layout: PortfolioLayout;
+} {
+	const params = new URLSearchParams(search || '');
+	const tags = parsePortfolioTagsFromSearch(search);
+	const rawSort = params.get('sort') as PortfolioSort | null;
+	const rawLayout = params.get('layout') as PortfolioLayout | null;
+
+	return {
+		tags,
+		sort: rawSort != null && VALID_SORTS.has(rawSort) ? rawSort : 'newest',
+		layout: rawLayout != null && VALID_LAYOUTS.has(rawLayout) ? rawLayout : 'masonry',
+	};
+}
+
+export function buildPortfolioShareUrl(
+	origin: string,
+	username: string,
+	tags: readonly string[],
+	options: {
+		sort?: PortfolioSort;
+		layout?: PortfolioLayout;
+		includeDefaults?: boolean;
+	} = {},
+): string {
 	const normalized = normalizePortfolioTags(tags);
 	const base = `${origin.replace(/\/$/, '')}/@${username}/portfolio`;
-	if (normalized.length === 0) return base;
-	const query = normalized.map(tag => `tag=${encodeURIComponent(tag)}`).join('&');
-	return `${base}?${query}`;
+	const queryParts: string[] = [];
+
+	for (const tag of normalized) {
+		queryParts.push(`tag=${encodeURIComponent(tag)}`);
+	}
+	if (options.sort && (options.includeDefaults || options.sort !== 'newest')) {
+		queryParts.push(`sort=${encodeURIComponent(options.sort)}`);
+	}
+	if (options.layout && (options.includeDefaults || options.layout !== 'masonry')) {
+		queryParts.push(`layout=${encodeURIComponent(options.layout)}`);
+	}
+
+	return queryParts.length > 0 ? `${base}?${queryParts.join('&')}` : base;
+}
+
+export function getMagazineTileVariant(index: number): MagazineTileVariant {
+	const slot = index % 10;
+	if (slot === 0) return 'hero';
+	if (slot === 5) return 'wide';
+	if (slot === 7) return 'tall';
+	return 'normal';
+}
+
+export function getJustifiedItemStyle(
+	file: Pick<Misskey.entities.DriveFile, 'properties'>,
+	targetRowHeight = 240,
+): { flexGrow: string; flexBasis: string; aspectRatio: string; } {
+	const w = file.properties?.width;
+	const h = file.properties?.height;
+	const rawRatio = w && h && w > 0 && h > 0 ? w / h : 1;
+	const ratio = Math.min(Math.max(rawRatio, 0.55), 2.4);
+	return {
+		flexGrow: `${Math.round(ratio * 100)}`,
+		flexBasis: `${Math.round(targetRowHeight * ratio)}px`,
+		aspectRatio: `${ratio}`,
+	};
 }
 
 export function isPortfolioItemMasked(
