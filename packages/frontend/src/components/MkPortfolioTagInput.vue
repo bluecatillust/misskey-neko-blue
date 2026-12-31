@@ -28,10 +28,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@blur="commitDraft"
 		/>
 	</div>
-	<div v-if="recentTags.length > 0" :class="$style.recentRow">
+	<div v-if="uniqueRecentTags.length > 0" :class="$style.recentRow">
 		<span :class="$style.recentLabel">{{ i18n.ts._portfolio.recentTagsLabel }}:</span>
 		<button
-			v-for="tag in recentTags"
+			v-for="tag in uniqueRecentTags"
 			:key="tag"
 			type="button"
 			class="_button"
@@ -47,9 +47,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { i18n } from '@/i18n.js';
-import { PORTFOLIO_MAX_TAGS, normalizePortfolioTag, normalizePortfolioTags } from '@/utility/portfolio.js';
+import { PORTFOLIO_MAX_TAGS, PORTFOLIO_RECENT_TAGS_LIMIT, normalizePortfolioTag, normalizePortfolioTags } from '@/utility/portfolio.js';
 
 const props = withDefaults(defineProps<{
 	modelValue: string[];
@@ -70,24 +70,34 @@ const emit = defineEmits<{
 }>();
 
 const draft = ref('');
+const hasDraft = computed(() => draft.value.trim().length > 0);
+const uniqueRecentTags = computed(() => normalizePortfolioTags(props.recentTags).slice(0, PORTFOLIO_RECENT_TAGS_LIMIT));
 
 function hasTag(tag: string): boolean {
 	const key = tag.toLowerCase();
 	return props.modelValue.some(t => t.toLowerCase() === key);
 }
 
-function addRaw(raw: string): void {
+function addRaw(raw: string): string[] {
 	const parts = raw.split(/[,、]/);
 	const next = normalizePortfolioTags([...props.modelValue, ...parts]).slice(0, props.maxTags);
 	if (next.length !== props.modelValue.length || next.some((t, i) => t !== props.modelValue[i])) {
 		emit('update:modelValue', next);
 	}
+	return next;
 }
 
 function commitDraft(): void {
 	if (draft.value.trim() === '') return;
 	addRaw(draft.value);
 	draft.value = '';
+}
+
+function flushTags(): string[] {
+	if (draft.value.trim() === '') return [...props.modelValue];
+	const next = addRaw(draft.value);
+	draft.value = '';
+	return next;
 }
 
 function onKeydown(ev: KeyboardEvent): void {
@@ -114,6 +124,11 @@ function toggleRecentTag(tag: string): void {
 		addRaw(normalized);
 	}
 }
+
+defineExpose({
+	flushTags,
+	hasDraft,
+});
 </script>
 
 <style lang="scss" module>

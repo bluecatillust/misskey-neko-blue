@@ -17,7 +17,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<!-- Left: Framed Gallery Stage -->
 		<div :class="$style.stage">
 			<button
-				v-if="items.length > 1"
+				v-if="localItems.length > 1"
 				type="button"
 				class="_button"
 				:class="[$style.navBtn, $style.navPrev]"
@@ -57,7 +57,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<button
-				v-if="items.length > 1"
+				v-if="localItems.length > 1"
 				type="button"
 				class="_button"
 				:class="[$style.navBtn, $style.navNext]"
@@ -67,8 +67,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<i class="ti ti-chevron-right"></i>
 			</button>
 
-			<div v-if="items.length > 1" :class="$style.stageCounter">
-				{{ currentIndex + 1 }} / {{ items.length }}
+			<div v-if="localItems.length > 1" :class="$style.stageCounter">
+				{{ currentIndex + 1 }} / {{ localItems.length }}
 			</div>
 
 			<button
@@ -155,13 +155,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 					<div v-if="isOwner" :class="$style.tagEditor">
 						<MkPortfolioTagInput
+							ref="tagInput"
 							v-model="draftAddTags"
-							:recentTags="recentTags"
+							:recentTags="localRecentTags"
 							compact
 							:disabled="saving"
 						/>
 						<MkButton
-							v-if="draftAddTags.length > 0"
+							v-if="draftAddTags.length > 0 || tagInput?.hasDraft"
 							primary
 							small
 							:disabled="saving"
@@ -212,7 +213,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<footer :class="$style.sidebarFooter">
-				<span :class="$style.counter">{{ currentIndex + 1 }} / {{ items.length }}</span>
+				<span :class="$style.counter">{{ currentIndex + 1 }} / {{ localItems.length }}</span>
 				<MkA v-if="currentItem.note" :to="notePage(currentItem.note)" :class="$style.noteLink" @click="close">
 					{{ i18n.ts._portfolio.openOriginalNote }} <i class="ti ti-external-link"></i>
 				</MkA>
@@ -241,7 +242,10 @@ import { allowsMultipleReactionsOnNote } from '@/utility/note-reaction-limit.js'
 import { getDriveFileMediaEffect } from '@/utility/media-effect.js';
 import { getStaticImageUrl } from '@/utility/media-proxy.js';
 import {
+	PORTFOLIO_RECENT_TAGS_LIMIT,
 	getPortfolioImageSrc,
+	mergeRecentPortfolioTags,
+	normalizePortfolioTags,
 	type PortfolioItem,
 } from '@/utility/portfolio.js';
 
@@ -262,22 +266,33 @@ const emit = defineEmits<{
 
 const modal = useTemplateRef('modal');
 const reactBtnEl = useTemplateRef('reactBtnEl');
+const tagInput = useTemplateRef('tagInput');
 
+const localItems = ref<PortfolioItem[]>([...props.items]);
+const localRecentTags = ref<string[]>(normalizePortfolioTags(props.recentTags).slice(0, PORTFOLIO_RECENT_TAGS_LIMIT));
 const currentId = ref(props.initialItemId);
 const draftAddTags = ref<string[]>([]);
 const saving = ref(false);
 
+watch(() => props.items, (next) => {
+	localItems.value = [...next];
+});
+
+watch(() => props.recentTags, (next) => {
+	localRecentTags.value = normalizePortfolioTags(next).slice(0, PORTFOLIO_RECENT_TAGS_LIMIT);
+});
+
 const currentIndex = computed(() => {
-	const idx = props.items.findIndex(item => item.id === currentId.value);
+	const idx = localItems.value.findIndex(item => item.id === currentId.value);
 	return idx >= 0 ? idx : 0;
 });
 
-const currentItem = computed<PortfolioItem | null>(() => props.items[currentIndex.value] ?? null);
+const currentItem = computed<PortfolioItem | null>(() => localItems.value[currentIndex.value] ?? null);
 
 const siblingItems = computed(() => {
 	const noteId = currentItem.value?.noteId;
 	if (!noteId) return [];
-	return props.items.filter(item => item.noteId === noteId);
+	return localItems.value.filter(item => item.noteId === noteId);
 });
 
 const mediaEffect = computed(() => currentItem.value ? getDriveFileMediaEffect(currentItem.value.file) : null);
@@ -304,10 +319,15 @@ function selectItemById(id: string): void {
 	currentId.value = id;
 }
 
+function applyLocalUpdate(updated: PortfolioItem): void {
+	localItems.value = localItems.value.map(item => item.id === updated.id ? updated : item);
+	emit('itemUpdated', updated);
+}
+
 function navigate(delta: number): void {
-	if (props.items.length <= 1) return;
-	const nextIndex = (currentIndex.value + delta + props.items.length) % props.items.length;
-	currentId.value = props.items[nextIndex].id;
+	if (localItems.value.length <= 1) return;
+	const nextIndex = (currentIndex.value + delta + localItems.value.length) % localItems.value.length;
+	currentId.value = localItems.value[nextIndex].id;
 }
 
 function onClickTag(tag: string): void {
@@ -316,16 +336,19 @@ function onClickTag(tag: string): void {
 }
 
 async function commitAddTags(): Promise<void> {
-	if (!currentItem.value || draftAddTags.value.length === 0 || saving.value) return;
+	if (!currentItem.value || saving.value) return;
+	const tagsToAdd = tagInput.value ? tagInput.value.flushTags() : [...draftAddTags.value];
+	if (tagsToAdd.length === 0) return;
 	saving.value = true;
 	try {
 		const res = await misskeyApi('i/portfolio/update-items', {
 			itemIds: [currentItem.value.id],
-			addTags: draftAddTags.value,
+			addTags: tagsToAdd,
 		});
 		if (res.items[0]) {
-			emit('itemUpdated', res.items[0]);
+			applyLocalUpdate(res.items[0]);
 		}
+		localRecentTags.value = mergeRecentPortfolioTags(localRecentTags.value, tagsToAdd, PORTFOLIO_RECENT_TAGS_LIMIT);
 		draftAddTags.value = [];
 	} catch (err: any) {
 		os.alert({ type: 'error', text: err?.message ?? String(err) });
@@ -343,7 +366,7 @@ async function removeTag(tag: string): Promise<void> {
 			removeTags: [tag],
 		});
 		if (res.items[0]) {
-			emit('itemUpdated', res.items[0]);
+			applyLocalUpdate(res.items[0]);
 		}
 	} catch (err: any) {
 		os.alert({ type: 'error', text: err?.message ?? String(err) });
@@ -361,7 +384,7 @@ async function togglePin(): Promise<void> {
 			isPinned: !currentItem.value.isPinned,
 		});
 		if (res.items[0]) {
-			emit('itemUpdated', res.items[0]);
+			applyLocalUpdate(res.items[0]);
 		}
 	} catch (err: any) {
 		const msg = err?.code === 'PORTFOLIO_PINNED_LIMIT_EXCEEDED'
@@ -412,7 +435,7 @@ function openReactionPicker(): void {
 			}
 			const refreshed = await misskeyApi('notes/show', { noteId: target.note.id });
 			const reactionCount = Object.values(refreshed.reactions).reduce((acc, n) => acc + n, 0);
-			emit('itemUpdated', {
+			applyLocalUpdate({
 				...target,
 				note: refreshed,
 				reactionCount,

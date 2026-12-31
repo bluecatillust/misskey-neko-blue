@@ -23,7 +23,6 @@ import {
 	PORTFOLIO_MAX_IMPORT_LIMIT,
 	PORTFOLIO_MAX_PINNED,
 	PORTFOLIO_RECENT_TAGS_LIMIT,
-	extractRecentTagsFromRows,
 	isNoteEligibleForPortfolio,
 	isPortfolioMediaMimeType,
 	mergePortfolioTags,
@@ -562,16 +561,25 @@ export class PortfolioService {
 
 	@bindThis
 	public async getRecentTags(userId: MiUser['id'], limit = PORTFOLIO_RECENT_TAGS_LIMIT): Promise<string[]> {
-		const rows = await this.portfolioItemsRepository.createQueryBuilder('item')
-			.select(['item.tags'])
-			.where('item.userId = :userId', { userId })
-			.andWhere('cardinality(item.tags) > 0')
-			.orderBy('item.updatedAt', 'DESC')
-			.addOrderBy('item.id', 'DESC')
-			.limit(50)
-			.getMany();
+		const rows = await this.portfolioItemsRepository.query(
+			`SELECT tag
+			 FROM (
+				SELECT DISTINCT ON (lower(t.tag))
+					t.tag AS tag,
+					item."updatedAt" AS updated_at,
+					item."id" AS item_id,
+					t.ord AS ord
+				FROM "portfolio_item" item
+				CROSS JOIN LATERAL unnest(item."tags") WITH ORDINALITY AS t(tag, ord)
+				WHERE item."userId" = $1
+				ORDER BY lower(t.tag), item."updatedAt" DESC, item."id" DESC, t.ord DESC
+			 ) sub
+			 ORDER BY sub.updated_at DESC, sub.item_id DESC, sub.ord DESC
+			 LIMIT $2`,
+			[userId, limit],
+		) as { tag: string; }[];
 
-		return extractRecentTagsFromRows(rows, limit);
+		return normalizePortfolioTags(rows.map(row => row.tag)).slice(0, limit);
 	}
 
 	@bindThis

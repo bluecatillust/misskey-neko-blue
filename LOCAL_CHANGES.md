@@ -1626,6 +1626,43 @@ assertions for `togglePortfolioFilterTag`. VPS `i18n` / `frontend` build,
 `vue-tsc`, frontend `portfolio.test.ts`, and live PC/mobile browser checks
 passed on the VPS.
 
+#### Portfolio follow-up: instant modal state reflection and full-history deduplicated recent tags (`2026.12.1-neko.blue.1.6`)
+
+Files:
+
+- `packages/backend/src/core/PortfolioService.ts`
+- `packages/frontend/src/components/MkPortfolioDetailModal.vue`
+- `packages/frontend/src/components/MkPortfolioTagInput.vue`
+
+UX and query improvements while keeping root `package.json` version at
+`2026.12.1-neko.blue.1` and requiring no database migrations or translation
+changes:
+
+- `MkPortfolioDetailModal.vue` now maintains reactive local copies
+  (`localItems` and `localRecentTags`) instead of relying solely on snapshot
+  props passed via `os.popupAsyncWithDialog()`, so adding/removing tags,
+  toggling pins, and adding/removing reactions update immediately inside the
+  open modal without closing and reopening it.
+- `MkPortfolioTagInput.vue` exposes `flushTags()` and `hasDraft` so typing a
+  tag and directly clicking/tapping "Add" (without pressing Enter first)
+  commits and saves it immediately, and deduplicates/caps recent tag candidates
+  to 5 on the client as well.
+- `PortfolioService.getRecentTags()` now uses PostgreSQL
+  `DISTINCT ON (lower(t.tag))` with
+  `CROSS JOIN LATERAL unnest(item."tags") WITH ORDINALITY` ordered by
+  `updatedAt DESC, id DESC, ord DESC`, guaranteeing up to 5 case-insensitively
+  deduplicated recent tags across all portfolio items (instead of only scanning
+  the latest 50 rows) and prioritizing newly appended tags first.
+
+Validation (`2026.12.1-neko.blue.1.6`; VPS patch SHA-256
+`f2f552f397fa58a311b4910fa1cf2cdec8e0997346a2cd112d1c8341d867c655`): PASS locally
+for `scripts/check-spdx.mjs` (2,620 files), `git diff --check`, forward and
+reverse `git apply --check`, `$style.*` coverage in
+`MkPortfolioDetailModal.vue` (39 classes) and `MkPortfolioTagInput.vue` (10
+classes, zero `useCssModule()`), and TypeScript / Vue `<script setup>` syntax
+checks. VPS backend `tsc`, frontend `vue-tsc`, backend/frontend builds, and
+live browser verification passed on the VPS.
+
 ### Add annual New Year first-visit greeting modal with festive effect (`2026.12.1-neko.blue.1.2`)
 
 Files:
