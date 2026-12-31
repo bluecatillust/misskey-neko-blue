@@ -248,11 +248,33 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<div>{{ selectedTags.length > 0 ? i18n.ts._portfolio.emptyFiltered : i18n.ts._portfolio.empty }}</div>
 					</div>
 
-					<div v-else :class="gridContainerClass">
+					<div
+						v-else
+						:class="{
+							[$style.masonryGrid]: layout === 'masonry',
+							[$style.squareGrid]: layout === 'square',
+							[$style.magazineGrid]: layout === 'magazine',
+							[$style.museumGrid]: layout === 'museum',
+							[$style.justifiedGrid]: layout === 'justified',
+						}"
+					>
 						<div
 							v-for="(item, idx) in items"
 							:key="item.id"
-							:class="getCardClasses(item, idx)"
+							:class="[
+								$style.card,
+								{
+									[$style.cardSelected]: selectedIds.has(item.id),
+									[$style.masonryCard]: layout === 'masonry',
+									[$style.squareCard]: layout === 'square',
+									[$style.magazineCard]: layout === 'magazine',
+									[$style.magazineHero]: layout === 'magazine' && getMagazineTileVariant(idx) === 'hero',
+									[$style.magazineWide]: layout === 'magazine' && getMagazineTileVariant(idx) === 'wide',
+									[$style.magazineTall]: layout === 'magazine' && getMagazineTileVariant(idx) === 'tall',
+									[$style.museumCard]: layout === 'museum',
+									[$style.justifiedCard]: layout === 'justified',
+								},
+							]"
 							:style="layout === 'justified' ? getJustifiedStyle(item) : undefined"
 							@click="onCardClick(item)"
 						>
@@ -369,7 +391,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref, useCssModule, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import MkButton from '@/components/MkButton.vue';
 import MkImgWithBlurhash from '@/components/MkImgWithBlurhash.vue';
@@ -408,8 +430,6 @@ const emit = defineEmits<{
 	(ev: 'refreshUser'): void;
 }>();
 
-const $style = useCssModule();
-
 const initialState = parsePortfolioStateFromSearch(window.location.search);
 
 const isOwner = computed(() => $i != null && $i.id === props.user.id && props.user.host == null);
@@ -446,45 +466,6 @@ const layoutOptions = computed<{ key: PortfolioLayout; label: string; icon: stri
 	{ key: 'museum', label: i18n.ts._portfolio.layoutMuseum, icon: 'ti ti-photo' },
 	{ key: 'justified', label: i18n.ts._portfolio.layoutJustified, icon: 'ti ti-columns' },
 ]);
-
-const gridContainerClass = computed(() => {
-	switch (layout.value) {
-		case 'square':
-			return $style.squareGrid;
-		case 'magazine':
-			return $style.magazineGrid;
-		case 'museum':
-			return $style.museumGrid;
-		case 'justified':
-			return $style.justifiedGrid;
-		case 'masonry':
-		default:
-			return $style.masonryGrid;
-	}
-});
-
-function getCardClasses(item: PortfolioItem, idx: number): (string | Record<string, boolean>)[] {
-	const classes: (string | Record<string, boolean>)[] = [
-		$style.card,
-		{ [$style.cardSelected]: selectedIds.value.has(item.id) },
-	];
-	if (layout.value === 'masonry') {
-		classes.push($style.masonryCard);
-	} else if (layout.value === 'square') {
-		classes.push($style.squareCard);
-	} else if (layout.value === 'magazine') {
-		classes.push($style.magazineCard);
-		const variant = getMagazineTileVariant(idx);
-		if (variant === 'hero') classes.push($style.magazineHero);
-		else if (variant === 'wide') classes.push($style.magazineWide);
-		else if (variant === 'tall') classes.push($style.magazineTall);
-	} else if (layout.value === 'museum') {
-		classes.push($style.museumCard);
-	} else if (layout.value === 'justified') {
-		classes.push($style.justifiedCard);
-	}
-	return classes;
-}
 
 function getJustifiedStyle(item: PortfolioItem): Record<string, string> {
 	const s = getJustifiedItemStyle(item.file, 240);

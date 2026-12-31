@@ -1556,6 +1556,34 @@ assertions for URL state parsing/building, magazine tile variants, and justified
 layout styles. VPS `i18n` / `frontend` build, `vue-tsc`, and live browser
 verification are performed when applying the patch on the VPS.
 
+#### Portfolio follow-up: fix CSS module unwinding in portfolio page (`2026.12.1-neko.blue.1.4`)
+
+File:
+
+- `packages/frontend/src/pages/user/portfolio.vue`
+
+Frontend-only bugfix while keeping root `package.json` version at
+`2026.12.1-neko.blue.1` and requiring no backend or database migration changes:
+
+- Removed `const $style = useCssModule()` from `<script setup>` in
+  `portfolio.vue` and moved the dynamic layout-container and card `:class`
+  bindings directly into `<template>` using `$style.<className>` object syntax.
+  In Misskey's production frontend build,
+  `packages/frontend/lib/rollup-plugin-unwind-css-module-class-name.ts` inlines
+  `_ctx.$style.*` references in compiled render functions and strips
+  `__cssModules` from `_export_sfc`; shadowing `$style` via `useCssModule()`
+  caused all CSS module class lookups in `portfolio.vue` to resolve to
+  `undefined` in production builds.
+
+Validation (`2026.12.1-neko.blue.1.4`; VPS patch SHA-256
+`a97bc7cd226e3d27852871a5547370a9b7b5574bf8107cbc7c3ab2a28fe2deb4`): PASS locally
+for `scripts/check-spdx.mjs`, `git diff --check`, reverse `git apply --check`,
+`<template>` `$style.*` coverage against `<style lang="scss" module>` (all 95
+referenced classes defined, zero `useCssModule()` / `$style` references in
+`<script setup>`), and TypeScript / Vue `<script setup>` verification. VPS
+`vue-tsc` and `frontend build` verification and live browser rendering were
+verified on the VPS.
+
 ### Add annual New Year first-visit greeting modal with festive effect (`2026.12.1-neko.blue.1.2`)
 
 Files:
