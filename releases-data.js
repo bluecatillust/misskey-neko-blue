@@ -9,6 +9,33 @@ window.NEKO_RELEASES_META = {
 
 window.NEKO_RELEASES = [
 	{
+		version: '2026.12.1-neko.blue.1.8',
+		date: '2026-12-31',
+		commit: 'd602f93d399571b2f0354fac2d2ea113e4346d3f',
+		categories: ['feature', 'improve'],
+		title: 'バージョンアップ・誕生日・リバーシ勝利・2FA設定完了時の紙吹雪演出をド派手な波状クラッカー＆花吹雪へ強化',
+		summary: 'バージョンアップ通知や誕生日プロフィール表示時、リバーシ勝利時、2FA設定完了時に舞う紙吹雪演出を、アニメエフェクト「クラッカー紙吹雪」をベースにした約9秒間のド派手な波状連発演出へ刷新しました。',
+		highlights: [
+			{
+				label: '開幕大クラッカー＋多点時間差爆発＆上部シャワーの豪華ロング演出',
+				text: '開始と同時に左右から大量のクラッカー紙吹雪が弾け飛び、続けて画面各所から時間差で波状に炸裂しつつ、上部からも紙吹雪が降り注ぎます。発射が終わったあとも空中の紙吹雪が落ち切るまで余韻を残して自然に終了します。',
+			},
+			{
+				label: '3D回転リボン・金銀アクセント＆スマホ最適化・設定連動',
+				text: '立体的に回転する四角紙片に細長いリボン片とキラッと光る金・銀の紙片を混ぜて華やかさを高めました。操作は一切ブロックせず、画面サイズに応じて負荷を最適化し、「アニメーションを有効にする」がオフのときは再生しません。',
+			},
+			{
+				label: 'プレビュー用 URL パラメータに対応',
+				text: 'URL に ?confetti=1 を付けて開くと紙吹雪単体を、?confetti=updated を付けて開くとバージョンアップ通知ダイアログ付きの紙吹雪演出をいつでも確認できます。',
+			},
+		],
+		techNotes: [
+			'confetti-core.ts / confetti.ts に全画面 2D Canvas ベースの紙吹雪エンジンを実装し、MkUpdated.vue / pages/user/home.vue / pages/reversi/game.board.vue / pages/settings/2fa.qrdialog.vue の全4箇所を統一（フロントエンドのみ・依存変更・DB マイグレーション不要）',
+			'main-boot.ts に ?confetti=1（true/yes）および ?confetti=updated のプレビュー起動を追加し、packages/frontend/test/unit/confetti.test.ts を追加',
+			'ルート package.json の表示バージョンは 2026.12.1-neko.blue.1 のまま維持',
+		],
+	},
+	{
 		version: '2026.12.1-neko.blue.1.7',
 		date: '2026-12-31',
 		commit: '0eb6b911639194a7a81825d481b0f79bcd38b033',
