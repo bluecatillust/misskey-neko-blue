@@ -156,9 +156,7 @@ async function tokenDone() {
 
 	page.value++;
 
-	confetti({
-		duration: 1000 * 3,
-	});
+	confetti();
 }
 
 function downloadBackupCodes() {

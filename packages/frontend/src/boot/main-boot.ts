@@ -32,6 +32,7 @@ import { isBirthday } from '@/utility/is-birthday.js';
 import { resolveSeasonalScreenEffect } from '@/utility/seasonal-effect.js';
 import { registerSeasonalScreenEffectController } from '@/utility/seasonal-effect-controller.js';
 import { NEW_YEAR_GREETING_STORAGE_KEY, resolveNewYearGreetingDecision } from '@/utility/new-year-greeting.js';
+import { confetti, parseConfettiPreviewQuery } from '@/utility/confetti.js';
 
 export async function mainBoot() {
 	const { isClientUpdated, lastVersion } = await common(async () => {
@@ -67,14 +68,18 @@ export async function mainBoot() {
 	reactionPicker.init();
 	emojiPicker.init();
 
-	if ($i) {
-		const showUpdatedDialog = () => {
-			if (!isClientUpdated) return;
-			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkUpdated.vue')), {}, {
-				closed: () => dispose(),
-			});
-		};
+	const confettiPreview = parseConfettiPreviewQuery(window.location.search);
+	let updatedDialogShown = false;
+	const showUpdatedDialog = (force = false) => {
+		if (updatedDialogShown) return;
+		if (!force && !isClientUpdated) return;
+		updatedDialogShown = true;
+		const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkUpdated.vue')), {}, {
+			closed: () => dispose(),
+		});
+	};
 
+	if ($i) {
 		const newYearDecision = resolveNewYearGreetingDecision({
 			seenYear: miLocalStorage.getItem(NEW_YEAR_GREETING_STORAGE_KEY),
 			search: window.location.search,
@@ -90,12 +95,18 @@ export async function mainBoot() {
 			}, {
 				closed: () => {
 					dispose();
-					showUpdatedDialog();
+					showUpdatedDialog(confettiPreview === 'updated');
 				},
 			});
 		} else {
-			showUpdatedDialog();
+			showUpdatedDialog(confettiPreview === 'updated');
 		}
+	} else if (confettiPreview === 'updated') {
+		showUpdatedDialog(true);
+	}
+
+	if (confettiPreview === 'confetti') {
+		confetti();
 	}
 
 	try {

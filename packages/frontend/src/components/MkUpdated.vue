@@ -38,9 +38,7 @@ function whatIsNew() {
 }
 
 onMounted(() => {
-	confetti({
-		duration: 1000 * 3,
-	});
+	confetti();
 });
 </script>
 

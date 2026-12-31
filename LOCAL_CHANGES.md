@@ -1757,6 +1757,58 @@ files), `git diff --check`, Node.js v26.15.1 direct assertions covering all
 `frontend` typecheck, Vitest (`new-year-greeting.test.ts`), and live browser
 verification are performed when deploying to the VPS.
 
+### Upgrade celebration confetti to a multi-wave fullscreen Canvas effect (`2026.12.1-neko.blue.1.8`)
+
+Files:
+
+- `packages/frontend/src/utility/confetti-core.ts`
+- `packages/frontend/src/utility/confetti.ts`
+- `packages/frontend/src/boot/main-boot.ts`
+- `packages/frontend/src/components/MkUpdated.vue`
+- `packages/frontend/src/pages/user/home.vue`
+- `packages/frontend/src/pages/reversi/game.board.vue`
+- `packages/frontend/src/pages/settings/2fa.qrdialog.vue`
+- `packages/frontend/test/unit/confetti.test.ts`
+
+Replaces the `canvas-confetti` celebration burst with a custom fullscreen 2D
+Canvas confetti engine inspired by neko.blue's cracker-confetti media effect
+and multi-emitter staggered bursts while keeping root `package.json` version at
+`2026.12.1-neko.blue.1` and requiring no dependency changes, backend changes,
+or database migrations:
+
+- Hybrid 9-second multi-wave celebration (`confetti-core.ts`, `confetti.ts`):
+  - Opens with dual-side cracker volleys (bottom and mid sides), followed by
+    12 staggered radial explosion points across two waves, mid-show and finale
+    cracker volleys, and a continuous top-down confetti shower during the
+    9-second emission window (followed by a natural fall-out/fade-out tail
+    before auto-disposing the overlay canvas).
+  - Renders 3D-flipping outlined rectangular confetti pieces alongside curled
+    ribbon strips and glint-highlighted gold/silver metallic accents.
+  - Uses a single top-most `pointer-events: none` fixed Canvas that does not
+    block user interaction, continues cleanly across route transitions or
+    dialog dismissal, clamps frame delta on background-tab resume, respects
+    `prefer.s.animation`, and scales particle density/caps and DPR by viewport
+    size (desktop / tablet / mobile).
+- Unified across all four celebration triggers (`MkUpdated.vue`, `home.vue`,
+  `game.board.vue`, `2fa.qrdialog.vue`):
+  - Updated client-update dialog, birthday profile visit, Reversi victory, and
+    2FA setup completion to use the default 9-second celebration schedule.
+- Preview query parameters (`main-boot.ts`, `confetti-core.ts`):
+  - `?confetti=1` (`true`/`yes`) triggers the celebration confetti immediately
+    on boot (available signed in or signed out).
+  - `?confetti=updated` previews `MkUpdated.vue` with the celebration confetti
+    without duplicating the dialog when `isClientUpdated` is also true.
+
+Validation (`2026.12.1-neko.blue.1.8`; VPS patch SHA-256
+`095cb1780fb76dd91ce2535f1f36f453d606fe662cef8af51c39e37016b99368`): PASS locally
+for `scripts/check-spdx.mjs` (2,622 files), `git diff --check`, clean forward
+and reverse `git apply --check`, Node.js v26.15.1 TypeScript syntax checks, and
+full desktop/mobile particle-lifecycle simulations. VPS Vitest
+(`confetti.test.ts`, 5/5 tests), ESLint across all 7 modified/added source
+files (0 errors), `vue-tsc --noEmit` (0 errors), `pnpm --filter frontend build`,
+`misskey` service restart, and live browser verification (`?confetti=1` and
+`?confetti=updated`) passed on the VPS.
+
 ## Build and configuration
 
 Follow the upstream installation and build instructions for Misskey 2026.12.1.

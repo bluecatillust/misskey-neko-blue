@@ -338,9 +338,7 @@ onMounted(() => {
 	narrow.value = rootEl.value!.clientWidth < 1000;
 
 	if (isBirthday(user.value)) {
-		confetti({
-			duration: 1000 * 4,
-		});
+		confetti();
 	}
 
 	nextTick(() => {

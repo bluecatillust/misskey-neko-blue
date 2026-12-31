@@ -357,9 +357,7 @@ function onStreamEnded(x: {
 	game.value = deepClone(x.game);
 
 	if (game.value.winnerId === $i?.id) {
-		confetti({
-			duration: 1000 * 3,
-		});
+		confetti();
 
 		sound.playUrl('/client-assets/reversi/win.mp3', {
 			volume: 1,
