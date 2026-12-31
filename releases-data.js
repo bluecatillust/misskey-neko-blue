@@ -9,6 +9,29 @@ window.NEKO_RELEASES_META = {
 
 window.NEKO_RELEASES = [
 	{
+		version: '2026.12.1-neko.blue.1.7',
+		date: '2026-12-31',
+		commit: '0eb6b911639194a7a81825d481b0f79bcd38b033',
+		categories: ['feature', 'improve'],
+		title: 'ポートフォリオの「ドライブから追加」を未登録の画像・動画のみに絞り込み＆「タグ未設定」絞り込みを追加',
+		summary: 'ポートフォリオ画面の「ドライブから追加」を開いた際に、ポートフォリオ未登録の画像・動画だけが表示されるようにしました。あわせて、タグが付いていない作品を探しやすい「タグ未設定」絞り込みボタン（0件のときは自動非表示）を追加しています。',
+		highlights: [
+			{
+				label: '「ドライブから追加」で未登録の画像・動画のみを表示',
+				text: 'すでにポートフォリオへ登録済みのファイルや画像・動画以外のファイルを自動で除外するため、まだ追加していない作品を迷わず選べます。通常のドライブ画面やノート投稿時のドライブ選択には影響しません。',
+			},
+			{
+				label: '「タグ未設定」絞り込みを追加（0件のときは非表示）',
+				text: 'タグ欄の「すべて」の横に「タグ未設定（件数）」を表示し、タグ付け前の作品をまとめて確認・整理できるようにしました。未設定の作品が0件のときは自動で非表示になり、共有 URL（?untagged=1）にも対応しています。',
+			},
+		],
+		techNotes: [
+			'drive/files API に excludePortfolio / mediaOnly オプションを追加（既存の portfolio_item インデックスによる NOT EXISTS 判定、DB マイグレーション不要）',
+			'users/portfolio/items API に untaggedOnly パラメータと untaggedCount 応答を追加し、portfolio.vue / utility/portfolio.ts / misskey-js 型定義を更新',
+			'ルート package.json の表示バージョンは 2026.12.1-neko.blue.1 のまま維持',
+		],
+	},
+	{
 		version: '2026.12.1-neko.blue.1.6',
 		date: '2026-12-31',
 		commit: 'b16f0e36b3dbe0410cb3f51d5d1c2826106d7786',
