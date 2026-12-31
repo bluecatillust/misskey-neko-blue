@@ -9,6 +9,24 @@ window.NEKO_RELEASES_META = {
 
 window.NEKO_RELEASES = [
 	{
+		version: '2026.12.1-neko.blue.1.4',
+		date: '2026-12-31',
+		commit: '3e190acce991fbff994f80b92ac6317a573b79c8',
+		categories: ['improve'],
+		title: 'ポートフォリオ画面のスタイルが本番ビルドで適用されなくなる不具合を修正',
+		summary: '2026.12.1-neko.blue.1.3 のレイアウト追加後にポートフォリオ画面のスタイルが欠落して表示が崩れていた不具合を修正しました。ヘッダー・ツールバー・タグ一覧・全5種類のレイアウトが正しく表示されます。',
+		highlights: [
+			{
+				label: 'ポートフォリオ画面全体のレイアウト表示を復旧',
+				text: '本番ビルド時にポートフォリオ画面の CSS モジュールが欠落していた原因を取り除き、ヒーローヘッダー・操作バー・タグピル・作品グリッド（Masonry / 正方形 / マガジン / ミュージアム / ジャスティファイド）が意図どおりに描画されるように修正しました。',
+			},
+		],
+		techNotes: [
+			'packages/frontend/src/pages/user/portfolio.vue から useCssModule() を削除し、動的クラス指定をテンプレート側の $style バインディングへ統一（Misskey の rollup-plugin-unwind-css-module-class-name.ts との競合を解消）',
+			'フロントエンドのみの変更（バックエンド・DB マイグレーション変更なし）。ルート package.json の表示バージョンは 2026.12.1-neko.blue.1 のまま維持',
+		],
+	},
+	{
 		version: '2026.12.1-neko.blue.1.3',
 		date: '2026-12-31',
 		commit: '298c1a37ac331ac3cb73024649ae1caa57e0a3e4',
