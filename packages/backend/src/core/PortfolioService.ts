@@ -429,15 +429,16 @@ export class PortfolioService {
 		viewer: { id: MiUser['id']; } | null,
 		params: {
 			tags?: string[];
+			untaggedOnly?: boolean;
 			sort?: PortfolioSort;
 			pinnedOnly?: boolean;
 			includeHidden?: boolean;
 			limit?: number;
 			offset?: number;
 		},
-	): Promise<{ items: PackedPortfolioItem[]; totalCount: number; }> {
+	): Promise<{ items: PackedPortfolioItem[]; totalCount: number; untaggedCount: number; }> {
 		if (targetUser.host != null || targetUser.isSuspended) {
-			return { items: [], totalCount: 0 };
+			return { items: [], totalCount: 0, untaggedCount: 0 };
 		}
 
 		const isOwner = viewer?.id === targetUser.id;
@@ -447,15 +448,23 @@ export class PortfolioService {
 				select: { userId: true, portfolioEnabled: true },
 			});
 			if (!profile?.portfolioEnabled) {
-				return { items: [], totalCount: 0 };
+				return { items: [], totalCount: 0, untaggedCount: 0 };
 			}
 		}
 
 		const includeHidden = isOwner && Boolean(params.includeHidden);
-		const normalizedFilterTags = normalizePortfolioTags(params.tags);
+		const untaggedOnly = Boolean(params.untaggedOnly);
+		const normalizedFilterTags = untaggedOnly ? [] : normalizePortfolioTags(params.tags);
 		const sort: PortfolioSort = params.sort ?? 'newest';
 		const limit = Math.min(Math.max(params.limit ?? 30, 1), 100);
 		const offset = Math.max(params.offset ?? 0, 0);
+
+		const untaggedCountQuery = this.portfolioItemsRepository.createQueryBuilder('item')
+			.where('item.userId = :userId', { userId: targetUser.id })
+			.andWhere('cardinality(item.tags) = 0');
+		if (!includeHidden) {
+			untaggedCountQuery.andWhere('item.isHidden = false');
+		}
 
 		const baseQuery = this.portfolioItemsRepository.createQueryBuilder('item')
 			.where('item.userId = :userId', { userId: targetUser.id });
@@ -466,13 +475,18 @@ export class PortfolioService {
 		if (params.pinnedOnly) {
 			baseQuery.andWhere('item.isPinned = true');
 		}
-		if (normalizedFilterTags.length > 0) {
+		if (untaggedOnly) {
+			baseQuery.andWhere('cardinality(item.tags) = 0');
+		} else if (normalizedFilterTags.length > 0) {
 			baseQuery.andWhere('item.tags @> :filterTags', { filterTags: normalizedFilterTags });
 		}
 
-		const totalCount = await baseQuery.clone().getCount();
+		const [totalCount, untaggedCount] = await Promise.all([
+			baseQuery.clone().getCount(),
+			params.pinnedOnly ? Promise.resolve(0) : untaggedCountQuery.getCount(),
+		]);
 		if (totalCount === 0) {
-			return { items: [], totalCount: 0 };
+			return { items: [], totalCount: 0, untaggedCount };
 		}
 
 		let entities: MiPortfolioItem[];
@@ -521,7 +535,7 @@ export class PortfolioService {
 		}
 
 		const packed = await this.packItems(entities, viewer);
-		return { items: packed, totalCount };
+		return { items: packed, totalCount, untaggedCount };
 	}
 
 	@bindThis

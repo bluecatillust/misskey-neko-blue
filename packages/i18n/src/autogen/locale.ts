@@ -14098,6 +14098,8 @@ export interface Locale extends ILocale {
         "multiSelectTags": string;
         "showMoreTags": string;
         "collapseTags": string;
+        "untaggedFilter": string;
+        "emptyUntagged": string;
     };
     "_newYearGreeting": {
         /**

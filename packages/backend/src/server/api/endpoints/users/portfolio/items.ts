@@ -31,6 +31,10 @@ export const meta = {
 				type: 'integer',
 				optional: false, nullable: false,
 			},
+			untaggedCount: {
+				type: 'integer',
+				optional: false, nullable: false,
+			},
 		},
 	},
 
@@ -52,6 +56,7 @@ export const paramDef = {
 			maxItems: 20,
 			items: { type: 'string', minLength: 1, maxLength: 64 },
 		},
+		untaggedOnly: { type: 'boolean', default: false },
 		sort: { type: 'string', enum: ['newest', 'oldest', 'reactions'], default: 'newest' },
 		pinnedOnly: { type: 'boolean', default: false },
 		includeHidden: { type: 'boolean', default: false },
@@ -77,6 +82,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			return await this.portfolioService.getItems(user, me ?? null, {
 				tags: ps.tags,
+				untaggedOnly: ps.untaggedOnly,
 				sort: ps.sort,
 				pinnedOnly: ps.pinnedOnly,
 				includeHidden: ps.includeHidden,

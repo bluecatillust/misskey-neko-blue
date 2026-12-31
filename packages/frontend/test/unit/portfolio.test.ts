@@ -41,8 +41,22 @@ describe('portfolio frontend utility', () => {
 		const parsedState = parsePortfolioStateFromSearch(new URL(url).search);
 		expect(parsedState).toEqual({
 			tags: ['ミケちゃん', '衣装差分'],
+			untaggedOnly: false,
 			sort: 'reactions',
 			layout: 'magazine',
+		});
+
+		const untaggedUrl = buildPortfolioShareUrl('https://neko.blue', 'bluecat', ['ignored'], {
+			untaggedOnly: true,
+			sort: 'oldest',
+			layout: 'museum',
+		});
+		expect(untaggedUrl).toBe('https://neko.blue/@bluecat/portfolio?untagged=1&sort=oldest&layout=museum');
+		expect(parsePortfolioStateFromSearch(new URL(untaggedUrl).search)).toEqual({
+			tags: [],
+			untaggedOnly: true,
+			sort: 'oldest',
+			layout: 'museum',
 		});
 
 		const withDefaults = buildPortfolioShareUrl('https://neko.blue', 'bluecat', [], {
@@ -55,6 +69,7 @@ describe('portfolio frontend utility', () => {
 		const invalidState = parsePortfolioStateFromSearch('?sort=unknown&layout=invalid');
 		expect(invalidState).toEqual({
 			tags: [],
+			untaggedOnly: false,
 			sort: 'newest',
 			layout: 'masonry',
 		});

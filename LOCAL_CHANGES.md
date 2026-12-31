@@ -1663,6 +1663,48 @@ classes, zero `useCssModule()`), and TypeScript / Vue `<script setup>` syntax
 checks. VPS backend `tsc`, frontend `vue-tsc`, backend/frontend builds, and
 live browser verification passed on the VPS.
 
+#### Portfolio follow-up: unregistered-only Drive picker and untagged artwork filter (`2026.12.1-neko.blue.1.7`)
+
+Files:
+
+- `locales/ja-JP.yml`
+- `packages/i18n/src/autogen/locale.ts`
+- `packages/misskey-js/src/autogen/types.ts`
+- `packages/backend/src/core/PortfolioService.ts`
+- `packages/backend/src/server/api/endpoints/drive/files.ts`
+- `packages/backend/src/server/api/endpoints/users/portfolio/items.ts`
+- `packages/frontend/src/utility/drive.ts`
+- `packages/frontend/src/utility/portfolio.ts`
+- `packages/frontend/src/components/MkDrive.vue`
+- `packages/frontend/src/components/MkDriveFileSelectDialog.vue`
+- `packages/frontend/src/pages/user/portfolio.vue`
+- `packages/frontend/test/unit/portfolio.test.ts`
+
+Feature enhancements while keeping root `package.json` version at
+`2026.12.1-neko.blue.1` and requiring no database migrations:
+
+- Added optional `excludePortfolio` and `mediaOnly` parameters to `drive/files`
+  (`NOT EXISTS` against the existing `(userId, fileId)` unique index on
+  `portfolio_item`, plus `image/%` or `video/%` filtering) and wired them
+  through `chooseDriveFile` / `MkDriveFileSelectDialog` / `MkDrive` when opened
+  from the portfolio "Add from Drive" action, leaving normal Drive browsing and
+  post-form file picking unchanged.
+- Added `untaggedOnly` filtering and `untaggedCount` to
+  `users/portfolio/items` and `PortfolioService.getItems()`, and displayed an
+  "Untagged" filter pill (`?untagged=1` share URL support) next to "All" in the
+  portfolio tag bar only when `untaggedCount > 0` (automatically hidden when 0,
+  and automatically returning to "All" once the last untagged item is tagged).
+
+Validation (`2026.12.1-neko.blue.1.7`; VPS patch SHA-256
+`d4c35de53522adbfdd8f5ff1467bd54554aa3dc5bc780ced47ba912768a16132`): PASS locally
+for `scripts/check-spdx.mjs` (2,620 files), `git diff --check`, forward and
+reverse `git apply --check`, `$style.*` coverage in `portfolio.vue` (101
+classes, zero `useCssModule()`), `ja-JP.yml` / `locale.ts` consistency (94
+keys), and Node.js v26.15.1 runtime assertions for `?untagged=1` URL parsing
+and sharing. VPS `i18n` / `misskey-js` / `backend` / `frontend` builds, `tsc`,
+`vue-tsc`, frontend `portfolio.test.ts`, and live browser checks passed on the
+VPS.
+
 ### Add annual New Year first-visit greeting modal with festive effect (`2026.12.1-neko.blue.1.2`)
 
 Files:

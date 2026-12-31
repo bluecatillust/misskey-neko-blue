@@ -39,6 +39,8 @@ export const paramDef = {
 		folderId: { type: 'string', format: 'misskey:id', nullable: true, default: null },
 		type: { type: 'string', nullable: true, pattern: /^[a-zA-Z\/\-*]+$/.toString().slice(1, -1) },
 		sort: { type: 'string', nullable: true, enum: ['+createdAt', '-createdAt', '+name', '-name', '+size', '-size', null] },
+		excludePortfolio: { type: 'boolean', default: false },
+		mediaOnly: { type: 'boolean', default: false },
 	},
 	required: [],
 } as const;
@@ -68,6 +70,20 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				} else {
 					query.andWhere('file.type = :type', { type: ps.type });
 				}
+			}
+
+			if (ps.mediaOnly) {
+				query.andWhere('(file.type like :mediaImageType OR file.type like :mediaVideoType)', {
+					mediaImageType: 'image/%',
+					mediaVideoType: 'video/%',
+				});
+			}
+
+			if (ps.excludePortfolio) {
+				query.andWhere(
+					'NOT EXISTS (SELECT 1 FROM "portfolio_item" pi WHERE pi."userId" = :portfolioUserId AND pi."fileId" = file.id)',
+					{ portfolioUserId: me.id },
+				);
 			}
 
 			switch (ps.sort) {

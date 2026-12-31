@@ -133,7 +133,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 
 				<!-- Tag filter bar (single-select by default + optional multi-select toggle; wraps on PC with expand/collapse, horizontal swipe on mobile) -->
-				<div v-if="tags.length > 0 || selectedTags.length > 0" :class="$style.tagSection">
+				<div v-if="tags.length > 0 || selectedTags.length > 0 || untaggedOnly" :class="$style.tagSection">
 					<div :class="$style.tagBarRow">
 						<div
 							ref="tagBarEl"
@@ -142,19 +142,31 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<button
 								type="button"
 								class="_button"
-								:class="[$style.tagPill, { [$style.tagPillActive]: selectedTags.length === 0 }]"
+								:class="[$style.tagPill, { [$style.tagPillActive]: !untaggedOnly && selectedTags.length === 0 }]"
 								@click="clearFilterTags"
 							>
 								<span>{{ i18n.ts._portfolio.allTags }}</span>
 								<span :class="$style.tagCount">{{ totalUnfilteredCount }}</span>
 							</button>
 							<button
+								v-if="untaggedCount > 0"
+								type="button"
+								class="_button"
+								:data-active="untaggedOnly ? 'true' : undefined"
+								:class="[$style.tagPill, { [$style.tagPillActive]: untaggedOnly }]"
+								@click="toggleUntaggedFilter"
+							>
+								<i class="ti ti-tag-off"></i>
+								<span>{{ i18n.ts._portfolio.untaggedFilter }}</span>
+								<span :class="$style.tagCount">{{ untaggedCount }}</span>
+							</button>
+							<button
 								v-for="t in tags"
 								:key="t.tag"
 								type="button"
 								class="_button"
-								:data-active="isTagSelected(t.tag) ? 'true' : undefined"
-								:class="[$style.tagPill, { [$style.tagPillActive]: isTagSelected(t.tag) }]"
+								:data-active="!untaggedOnly && isTagSelected(t.tag) ? 'true' : undefined"
+								:class="[$style.tagPill, { [$style.tagPillActive]: !untaggedOnly && isTagSelected(t.tag) }]"
 								@click="toggleFilterTag(t.tag)"
 							>
 								<span>#{{ t.tag }}</span>
@@ -275,7 +287,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 					<div v-if="items.length === 0" :class="$style.emptyCard">
 						<i class="ti ti-photo" :class="$style.emptyIcon"></i>
-						<div>{{ selectedTags.length > 0 ? i18n.ts._portfolio.emptyFiltered : i18n.ts._portfolio.empty }}</div>
+						<div>{{ untaggedOnly ? i18n.ts._portfolio.emptyUntagged : selectedTags.length > 0 ? i18n.ts._portfolio.emptyFiltered : i18n.ts._portfolio.empty }}</div>
 					</div>
 
 					<div
@@ -479,6 +491,8 @@ const tagsOverflowing = ref(false);
 let tagBarResizeObserver: ResizeObserver | null = null;
 
 const selectedTags = ref<string[]>(initialState.tags);
+const untaggedOnly = ref(initialState.untaggedOnly);
+const untaggedCount = ref(0);
 const tags = ref<PortfolioTagSummary[]>([]);
 const recentTags = ref<string[]>([]);
 const pinnedItems = ref<PortfolioItem[]>([]);
@@ -560,6 +574,7 @@ function getAspectStyle(item: PortfolioItem): Record<string, string> | undefined
 function syncUrlWithState(): void {
 	if (!window.location.pathname.endsWith('/portfolio')) return;
 	const nextUrl = buildPortfolioShareUrl(window.location.origin, props.user.username, selectedTags.value, {
+		untaggedOnly: untaggedOnly.value,
 		sort: sort.value,
 		layout: layout.value,
 	});
@@ -586,10 +601,12 @@ async function fetchAll(reset = true): Promise<void> {
 
 	try {
 		if (reset) {
+			const activeTags = !untaggedOnly.value && selectedTags.value.length > 0 ? selectedTags.value : undefined;
 			const [mainRes, pinnedRes, tagRes] = await Promise.all([
 				misskeyApi('users/portfolio/items', {
 					userId: props.user.id,
-					tags: selectedTags.value.length > 0 ? selectedTags.value : undefined,
+					tags: activeTags,
+					untaggedOnly: untaggedOnly.value || undefined,
 					sort: sort.value,
 					includeHidden: false,
 					limit: PAGE_LIMIT,
@@ -597,7 +614,8 @@ async function fetchAll(reset = true): Promise<void> {
 				}),
 				misskeyApi('users/portfolio/items', {
 					userId: props.user.id,
-					tags: selectedTags.value.length > 0 ? selectedTags.value : undefined,
+					tags: activeTags,
+					untaggedOnly: untaggedOnly.value || undefined,
 					pinnedOnly: true,
 					includeHidden: false,
 					limit: 8,
@@ -609,17 +627,26 @@ async function fetchAll(reset = true): Promise<void> {
 				}),
 			]);
 
+			untaggedCount.value = mainRes.untaggedCount;
+			tags.value = tagRes;
+			if (untaggedOnly.value && mainRes.untaggedCount === 0) {
+				untaggedOnly.value = false;
+				syncUrlWithState();
+				await fetchAll(true);
+				return;
+			}
+
 			items.value = mainRes.items;
 			totalCount.value = mainRes.totalCount;
 			pinnedItems.value = pinnedRes.items;
-			tags.value = tagRes;
-			if (selectedTags.value.length === 0) {
+			if (!untaggedOnly.value && selectedTags.value.length === 0) {
 				totalUnfilteredCount.value = mainRes.totalCount;
 			}
 		} else {
 			const moreRes = await misskeyApi('users/portfolio/items', {
 				userId: props.user.id,
-				tags: selectedTags.value.length > 0 ? selectedTags.value : undefined,
+				tags: !untaggedOnly.value && selectedTags.value.length > 0 ? selectedTags.value : undefined,
+				untaggedOnly: untaggedOnly.value || undefined,
 				sort: sort.value,
 				includeHidden: false,
 				limit: PAGE_LIMIT,
@@ -628,6 +655,7 @@ async function fetchAll(reset = true): Promise<void> {
 			const existingIds = new Set(items.value.map(i => i.id));
 			items.value = [...items.value, ...moreRes.items.filter(i => !existingIds.has(i.id))];
 			totalCount.value = moreRes.totalCount;
+			untaggedCount.value = moreRes.untaggedCount;
 		}
 	} finally {
 		loading.value = false;
@@ -672,14 +700,27 @@ function toggleMultiSelectTags(): void {
 	}
 }
 
+function toggleUntaggedFilter(): void {
+	if (untaggedOnly.value) {
+		untaggedOnly.value = false;
+	} else {
+		untaggedOnly.value = true;
+		selectedTags.value = [];
+	}
+	syncUrlWithState();
+	void fetchAll(true);
+}
+
 function toggleFilterTag(tag: string): void {
+	untaggedOnly.value = false;
 	selectedTags.value = togglePortfolioFilterTag(selectedTags.value, tag, multiSelectTags.value);
 	syncUrlWithState();
 	void fetchAll(true);
 }
 
 function clearFilterTags(): void {
-	if (selectedTags.value.length === 0) return;
+	if (!untaggedOnly.value && selectedTags.value.length === 0) return;
+	untaggedOnly.value = false;
 	selectedTags.value = [];
 	syncUrlWithState();
 	void fetchAll(true);
@@ -702,6 +743,7 @@ function clearSelection(): void {
 
 function copyShareUrl(): void {
 	const shareUrl = buildPortfolioShareUrl(window.location.origin, props.user.username, selectedTags.value, {
+		untaggedOnly: untaggedOnly.value,
 		sort: sort.value,
 		layout: layout.value,
 		includeDefaults: true,
@@ -745,6 +787,7 @@ async function openDetailModal(item: PortfolioItem): Promise<void> {
 		},
 		{
 			selectTag: (tag: string) => {
+				untaggedOnly.value = false;
 				selectedTags.value = [tag];
 				syncUrlWithState();
 				void fetchAll(true);
@@ -771,7 +814,11 @@ async function openDetailModal(item: PortfolioItem): Promise<void> {
 
 async function addFromDrive(): Promise<void> {
 	if (!isOwner.value) return;
-	const chosen = await chooseDriveFile({ multiple: true });
+	const chosen = await chooseDriveFile({
+		multiple: true,
+		excludePortfolio: true,
+		mediaOnly: true,
+	});
 	const mediaFiles = chosen.filter(f => isPortfolioMediaFile(f));
 	if (mediaFiles.length === 0) {
 		if (chosen.length > 0) {
@@ -940,8 +987,10 @@ watch(() => props.user.id, () => {
 	selectedIds.value = new Set();
 	manageMode.value = false;
 	tagsExpanded.value = false;
+	untaggedCount.value = 0;
 	const parsed = parsePortfolioStateFromSearch(window.location.search);
 	selectedTags.value = parsed.tags;
+	untaggedOnly.value = parsed.untaggedOnly;
 	multiSelectTags.value = parsed.tags.length > 1;
 	sort.value = parsed.sort;
 	layout.value = parsed.layout;

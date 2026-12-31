@@ -83,16 +83,20 @@ export function parsePortfolioTagsFromSearch(search: string): string[] {
 
 export function parsePortfolioStateFromSearch(search: string): {
 	tags: string[];
+	untaggedOnly: boolean;
 	sort: PortfolioSort;
 	layout: PortfolioLayout;
 } {
 	const params = new URLSearchParams(search || '');
-	const tags = parsePortfolioTagsFromSearch(search);
+	const rawUntagged = params.get('untagged');
+	const untaggedOnly = rawUntagged === '1' || rawUntagged === 'true';
+	const tags = untaggedOnly ? [] : parsePortfolioTagsFromSearch(search);
 	const rawSort = params.get('sort') as PortfolioSort | null;
 	const rawLayout = params.get('layout') as PortfolioLayout | null;
 
 	return {
 		tags,
+		untaggedOnly,
 		sort: rawSort != null && VALID_SORTS.has(rawSort) ? rawSort : 'newest',
 		layout: rawLayout != null && VALID_LAYOUTS.has(rawLayout) ? rawLayout : 'masonry',
 	};
@@ -103,17 +107,22 @@ export function buildPortfolioShareUrl(
 	username: string,
 	tags: readonly string[],
 	options: {
+		untaggedOnly?: boolean;
 		sort?: PortfolioSort;
 		layout?: PortfolioLayout;
 		includeDefaults?: boolean;
 	} = {},
 ): string {
-	const normalized = normalizePortfolioTags(tags);
+	const normalized = options.untaggedOnly ? [] : normalizePortfolioTags(tags);
 	const base = `${origin.replace(/\/$/, '')}/@${username}/portfolio`;
 	const queryParts: string[] = [];
 
-	for (const tag of normalized) {
-		queryParts.push(`tag=${encodeURIComponent(tag)}`);
+	if (options.untaggedOnly) {
+		queryParts.push('untagged=1');
+	} else {
+		for (const tag of normalized) {
+			queryParts.push(`tag=${encodeURIComponent(tag)}`);
+		}
 	}
 	if (options.sort && (options.includeDefaults || options.sort !== 'newest')) {
 		queryParts.push(`sort=${encodeURIComponent(options.sort)}`);

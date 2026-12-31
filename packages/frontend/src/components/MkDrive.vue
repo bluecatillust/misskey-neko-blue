@@ -193,12 +193,16 @@ const props = withDefaults(defineProps<{
 	type?: string;
 	multiple?: boolean;
 	excludeSensitive?: boolean;
+	excludePortfolio?: boolean;
+	mediaOnly?: boolean;
 	select?: 'file' | 'folder' | null;
 	forceDisableInfiniteScroll?: boolean;
 }>(), {
 	initialFolder: null,
 	multiple: false,
 	excludeSensitive: false,
+	excludePortfolio: false,
+	mediaOnly: false,
 	select: null,
 	forceDisableInfiniteScroll: false,
 });
@@ -259,6 +263,8 @@ const filesPaginator = markRaw(new Paginator('drive/files', {
 		folderId: folder.value ? folder.value.id : null,
 		type: props.type,
 		sort: ['-createdAt', '+createdAt'].includes(sortModeSelect.value) ? null : sortModeSelect.value,
+		excludePortfolio: props.excludePortfolio || undefined,
+		mediaOnly: props.mediaOnly || undefined,
 	}),
 }));
 const foldersPaginator = markRaw(new Paginator('drive/folders', {

@@ -19599,6 +19599,10 @@ export interface operations {
                     type?: string | null;
                     /** @enum {string|null} */
                     sort?: '+createdAt' | '-createdAt' | '+name' | '-name' | '+size' | '-size' | null;
+                    /** @default false */
+                    excludePortfolio?: boolean;
+                    /** @default false */
+                    mediaOnly?: boolean;
                 };
             };
         };
@@ -35903,6 +35907,7 @@ export interface operations {
                 'application/json': {
                     userId: string;
                     tags?: string[];
+                    untaggedOnly?: boolean;
                     sort?: 'newest' | 'oldest' | 'reactions';
                     pinnedOnly?: boolean;
                     includeHidden?: boolean;
@@ -35933,6 +35938,7 @@ export interface operations {
                             note: components['schemas']['Note'] | null;
                         }[];
                         totalCount: number;
+                        untaggedCount: number;
                     };
                 };
             };

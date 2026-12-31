@@ -186,12 +186,16 @@ export function chooseFileFromPcAndUpload(
 export function chooseDriveFile(options: {
 	multiple?: boolean;
 	excludeSensitive?: boolean;
+	excludePortfolio?: boolean;
+	mediaOnly?: boolean;
 } = {}): Promise<Misskey.entities.DriveFile[]> {
 	return new Promise((resolve, rej) => {
 		let dispose: () => void;
 		os.popupAsyncWithDialog(import('@/components/MkDriveFileSelectDialog.vue').then(x => x.default), {
 			multiple: options.multiple ?? false,
 			excludeSensitive: options.excludeSensitive ?? false,
+			excludePortfolio: options.excludePortfolio ?? false,
+			mediaOnly: options.mediaOnly ?? false,
 		}, {
 			done: files => {
 				if (files) {

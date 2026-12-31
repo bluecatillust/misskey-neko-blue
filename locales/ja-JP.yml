@@ -3836,6 +3836,8 @@ _portfolio:
   multiSelectTags: "複数選択"
   showMoreTags: "もっと見る"
   collapseTags: "折りたたむ"
+  untaggedFilter: "タグ未設定"
+  emptyUntagged: "タグ未設定の作品はありません。"
 _newYearGreeting:
   title: "あけましておめでとうございます！"
   subtitleWithInstance: "今年も {instance} をよろしくお願いします！"
