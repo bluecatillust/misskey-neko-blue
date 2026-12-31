@@ -132,27 +132,57 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</button>
 				</div>
 
-				<!-- Tag filter bar (multi-tag AND) -->
-				<div v-if="tags.length > 0 || selectedTags.length > 0" :class="$style.tagBar">
+				<!-- Tag filter bar (single-select by default + optional multi-select toggle; wraps on PC with expand/collapse, horizontal swipe on mobile) -->
+				<div v-if="tags.length > 0 || selectedTags.length > 0" :class="$style.tagSection">
+					<div :class="$style.tagBarRow">
+						<div
+							ref="tagBarEl"
+							:class="[$style.tagBar, { [$style.tagBarCollapsed]: !tagsExpanded }]"
+						>
+							<button
+								type="button"
+								class="_button"
+								:class="[$style.tagPill, { [$style.tagPillActive]: selectedTags.length === 0 }]"
+								@click="clearFilterTags"
+							>
+								<span>{{ i18n.ts._portfolio.allTags }}</span>
+								<span :class="$style.tagCount">{{ totalUnfilteredCount }}</span>
+							</button>
+							<button
+								v-for="t in tags"
+								:key="t.tag"
+								type="button"
+								class="_button"
+								:data-active="isTagSelected(t.tag) ? 'true' : undefined"
+								:class="[$style.tagPill, { [$style.tagPillActive]: isTagSelected(t.tag) }]"
+								@click="toggleFilterTag(t.tag)"
+							>
+								<span>#{{ t.tag }}</span>
+								<span :class="$style.tagCount">{{ t.count }}</span>
+							</button>
+						</div>
+
+						<button
+							type="button"
+							class="_button"
+							:class="[$style.multiSelectToggle, { [$style.multiSelectToggleActive]: multiSelectTags }]"
+							:aria-pressed="multiSelectTags"
+							@click="toggleMultiSelectTags"
+						>
+							<i :class="multiSelectTags ? 'ti ti-checkbox' : 'ti ti-square'"></i>
+							<span>{{ i18n.ts._portfolio.multiSelectTags }}</span>
+						</button>
+					</div>
+
 					<button
+						v-if="tagsOverflowing || tagsExpanded"
 						type="button"
 						class="_button"
-						:class="[$style.tagPill, { [$style.tagPillActive]: selectedTags.length === 0 }]"
-						@click="clearFilterTags"
+						:class="$style.tagExpandBtn"
+						@click="tagsExpanded = !tagsExpanded"
 					>
-						<span>{{ i18n.ts._portfolio.allTags }}</span>
-						<span :class="$style.tagCount">{{ totalUnfilteredCount }}</span>
-					</button>
-					<button
-						v-for="t in tags"
-						:key="t.tag"
-						type="button"
-						class="_button"
-						:class="[$style.tagPill, { [$style.tagPillActive]: isTagSelected(t.tag) }]"
-						@click="toggleFilterTag(t.tag)"
-					>
-						<span>#{{ t.tag }}</span>
-						<span :class="$style.tagCount">{{ t.count }}</span>
+						<i :class="tagsExpanded ? 'ti ti-chevron-up' : 'ti ti-chevron-down'"></i>
+						<span>{{ tagsExpanded ? i18n.ts._portfolio.collapseTags : i18n.ts._portfolio.showMoreTags }}</span>
 					</button>
 				</div>
 			</div>
@@ -391,7 +421,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import MkButton from '@/components/MkButton.vue';
 import MkImgWithBlurhash from '@/components/MkImgWithBlurhash.vue';
@@ -414,6 +444,7 @@ import {
 	isPortfolioItemMasked,
 	isPortfolioMediaFile,
 	parsePortfolioStateFromSearch,
+	togglePortfolioFilterTag,
 	type PortfolioItem,
 	type PortfolioLayout,
 	type PortfolioSort,
@@ -421,6 +452,7 @@ import {
 } from '@/utility/portfolio.js';
 
 const PAGE_LIMIT = 36;
+const TAG_BAR_COLLAPSED_MAX_HEIGHT = 76;
 
 const props = defineProps<{
 	user: Misskey.entities.UserDetailed;
@@ -431,6 +463,7 @@ const emit = defineEmits<{
 }>();
 
 const initialState = parsePortfolioStateFromSearch(window.location.search);
+const tagBarEl = useTemplateRef('tagBarEl');
 
 const isOwner = computed(() => $i != null && $i.id === props.user.id && props.user.host == null);
 const localPortfolioEnabled = ref<boolean | null>(null);
@@ -440,6 +473,10 @@ const sort = ref<PortfolioSort>(initialState.sort);
 const layout = ref<PortfolioLayout>(initialState.layout);
 const revealAllSensitive = ref(false);
 const manageMode = ref(false);
+const multiSelectTags = ref(initialState.tags.length > 1);
+const tagsExpanded = ref(false);
+const tagsOverflowing = ref(false);
+let tagBarResizeObserver: ResizeObserver | null = null;
 
 const selectedTags = ref<string[]>(initialState.tags);
 const tags = ref<PortfolioTagSummary[]>([]);
@@ -603,13 +640,40 @@ async function loadMore(): Promise<void> {
 	await fetchAll(false);
 }
 
-function toggleFilterTag(tag: string): void {
-	const key = tag.toLowerCase();
-	if (isTagSelected(tag)) {
-		selectedTags.value = selectedTags.value.filter(t => t.toLowerCase() !== key);
-	} else {
-		selectedTags.value = [...selectedTags.value, tag];
+function updateTagBarOverflow(autoExpandSelected = false): void {
+	const el = tagBarEl.value;
+	if (!el || window.innerWidth <= 640) {
+		tagsOverflowing.value = false;
+		return;
 	}
+	const overflows = el.scrollHeight > TAG_BAR_COLLAPSED_MAX_HEIGHT + 4;
+	tagsOverflowing.value = overflows;
+	if (!overflows) {
+		tagsExpanded.value = false;
+		return;
+	}
+	if (autoExpandSelected && !tagsExpanded.value && selectedTags.value.length > 0) {
+		const activeButtons = el.querySelectorAll<HTMLElement>('[data-active="true"]');
+		for (const btn of activeButtons) {
+			if (btn.offsetTop + btn.offsetHeight > TAG_BAR_COLLAPSED_MAX_HEIGHT) {
+				tagsExpanded.value = true;
+				break;
+			}
+		}
+	}
+}
+
+function toggleMultiSelectTags(): void {
+	multiSelectTags.value = !multiSelectTags.value;
+	if (!multiSelectTags.value && selectedTags.value.length > 1) {
+		selectedTags.value = [selectedTags.value[0]];
+		syncUrlWithState();
+		void fetchAll(true);
+	}
+}
+
+function toggleFilterTag(tag: string): void {
+	selectedTags.value = togglePortfolioFilterTag(selectedTags.value, tag, multiSelectTags.value);
 	syncUrlWithState();
 	void fetchAll(true);
 }
@@ -854,13 +918,31 @@ watch(layout, () => {
 	syncUrlWithState();
 });
 
+watch(tagBarEl, (el) => {
+	tagBarResizeObserver?.disconnect();
+	tagBarResizeObserver = null;
+	if (el && typeof ResizeObserver !== 'undefined') {
+		tagBarResizeObserver = new ResizeObserver(() => {
+			updateTagBarOverflow();
+		});
+		tagBarResizeObserver.observe(el);
+	}
+	void nextTick(() => updateTagBarOverflow(true));
+});
+
+watch(tags, () => {
+	void nextTick(() => updateTagBarOverflow(true));
+});
+
 watch(() => props.user.id, () => {
 	localPortfolioEnabled.value = null;
 	revealedIds.value = new Set();
 	selectedIds.value = new Set();
 	manageMode.value = false;
+	tagsExpanded.value = false;
 	const parsed = parsePortfolioStateFromSearch(window.location.search);
 	selectedTags.value = parsed.tags;
+	multiSelectTags.value = parsed.tags.length > 1;
 	sort.value = parsed.sort;
 	layout.value = parsed.layout;
 	void Promise.all([fetchRecentTags(), fetchAll(true)]);
@@ -868,6 +950,11 @@ watch(() => props.user.id, () => {
 
 onMounted(() => {
 	void Promise.all([fetchRecentTags(), fetchAll(true)]);
+});
+
+onUnmounted(() => {
+	tagBarResizeObserver?.disconnect();
+	tagBarResizeObserver = null;
 });
 </script>
 
@@ -1149,16 +1236,96 @@ onMounted(() => {
 	}
 }
 
-.tagBar {
+.tagSection {
 	display: flex;
-	flex-wrap: nowrap;
-	overflow-x: auto;
-	gap: 7px;
+	flex-direction: column;
+	gap: 8px;
 	padding-top: 10px;
 	border-top: solid 1px var(--MI_THEME-divider);
-	scrollbar-width: none;
+}
 
-	&::-webkit-scrollbar {
+.tagBarRow {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+.tagBar {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 7px;
+	overflow: hidden;
+
+	&.tagBarCollapsed {
+		max-height: 76px;
+	}
+
+	@media (max-width: 640px) {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		overflow-y: hidden;
+		scrollbar-width: none;
+
+		&.tagBarCollapsed {
+			max-height: none;
+		}
+
+		&::-webkit-scrollbar {
+			display: none;
+		}
+	}
+}
+
+.multiSelectToggle {
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 5px 11px;
+	border-radius: 999px;
+	font-size: 0.8em;
+	font-weight: 600;
+	white-space: nowrap;
+	border: dashed 1px var(--MI_THEME-divider);
+	background: var(--MI_THEME-bg);
+	color: var(--MI_THEME-fg);
+	opacity: 0.8;
+	transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+
+	&:hover {
+		opacity: 1;
+		border-color: var(--MI_THEME-accent);
+	}
+
+	&.multiSelectToggleActive {
+		border-style: solid;
+		border-color: var(--MI_THEME-accent);
+		background: var(--MI_THEME-accentedBg);
+		color: var(--MI_THEME-accent);
+		opacity: 1;
+	}
+}
+
+.tagExpandBtn {
+	align-self: flex-start;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 10px;
+	border-radius: 999px;
+	font-size: 0.78em;
+	font-weight: 600;
+	color: var(--MI_THEME-accent);
+	background: var(--MI_THEME-accentedBg);
+	transition: opacity 0.16s ease;
+
+	&:hover {
+		opacity: 0.85;
+	}
+
+	@media (max-width: 640px) {
 		display: none;
 	}
 }

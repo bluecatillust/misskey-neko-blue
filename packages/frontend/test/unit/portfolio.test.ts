@@ -15,6 +15,7 @@ import {
 	normalizePortfolioTags,
 	parsePortfolioStateFromSearch,
 	parsePortfolioTagsFromSearch,
+	togglePortfolioFilterTag,
 } from '@/utility/portfolio.js';
 
 describe('portfolio frontend utility', () => {
@@ -57,6 +58,19 @@ describe('portfolio frontend utility', () => {
 			sort: 'newest',
 			layout: 'masonry',
 		});
+	});
+
+	test('toggles filter tags in single-select and multi-select modes', () => {
+		// Single-select (default): switches tag, or clears when clicking active tag again
+		expect(togglePortfolioFilterTag([], 'あおねこ', false)).toEqual(['あおねこ']);
+		expect(togglePortfolioFilterTag(['あおねこ'], 'あかねこ', false)).toEqual(['あかねこ']);
+		expect(togglePortfolioFilterTag(['あかねこ'], 'あかねこ', false)).toEqual([]);
+		expect(togglePortfolioFilterTag(['A', 'B'], 'a', false)).toEqual(['a']);
+
+		// Multi-select: adds and removes tags independently (case-insensitive)
+		expect(togglePortfolioFilterTag([], 'あおねこ', true)).toEqual(['あおねこ']);
+		expect(togglePortfolioFilterTag(['あおねこ'], 'あかねこ', true)).toEqual(['あおねこ', 'あかねこ']);
+		expect(togglePortfolioFilterTag(['あおねこ', 'あかねこ'], 'あおねこ', true)).toEqual(['あかねこ']);
 	});
 
 	test('computes magazine tile variants and justified row styles', () => {

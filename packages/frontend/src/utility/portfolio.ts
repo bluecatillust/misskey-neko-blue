@@ -125,6 +125,24 @@ export function buildPortfolioShareUrl(
 	return queryParts.length > 0 ? `${base}?${queryParts.join('&')}` : base;
 }
 
+export function togglePortfolioFilterTag(
+	selectedTags: readonly string[],
+	tag: string,
+	multiSelect: boolean,
+): string[] {
+	const key = tag.toLowerCase();
+	if (multiSelect) {
+		const exists = selectedTags.some(t => t.toLowerCase() === key);
+		return exists
+			? selectedTags.filter(t => t.toLowerCase() !== key)
+			: [...selectedTags, tag];
+	}
+	if (selectedTags.length === 1 && selectedTags[0].toLowerCase() === key) {
+		return [];
+	}
+	return [tag];
+}
+
 export function getMagazineTileVariant(index: number): MagazineTileVariant {
 	const slot = index % 10;
 	if (slot === 0) return 'hero';

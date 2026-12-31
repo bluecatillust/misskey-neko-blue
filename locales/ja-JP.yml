@@ -3833,6 +3833,9 @@ _portfolio:
   deleteSingleConfirm: "この作品をポートフォリオから削除しますか？（ドライブのファイルや元のノートは削除されません）"
   worksCountLabel: "{count} 作品"
   tagsCountLabel: "{count} タグ"
+  multiSelectTags: "複数選択"
+  showMoreTags: "もっと見る"
+  collapseTags: "折りたたむ"
 _newYearGreeting:
   title: "あけましておめでとうございます！"
   subtitleWithInstance: "今年も {instance} をよろしくお願いします！"

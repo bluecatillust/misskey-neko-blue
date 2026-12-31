@@ -1584,6 +1584,48 @@ referenced classes defined, zero `useCssModule()` / `$style` references in
 `vue-tsc` and `frontend build` verification and live browser rendering were
 verified on the VPS.
 
+#### Portfolio follow-up: desktop tag wrapping, single-select default with multi-select toggle, and mobile detail modal sizing (`2026.12.1-neko.blue.1.5`)
+
+Files:
+
+- `locales/ja-JP.yml`
+- `packages/i18n/src/autogen/locale.ts`
+- `packages/frontend/src/utility/portfolio.ts`
+- `packages/frontend/src/pages/user/portfolio.vue`
+- `packages/frontend/src/components/MkPortfolioDetailModal.vue`
+- `packages/frontend/test/unit/portfolio.test.ts`
+
+Frontend-only UX improvements while keeping root `package.json` version at
+`2026.12.1-neko.blue.1` and requiring no backend or database migration changes:
+
+- Desktop tag filter bar (`>= 641px`) now wraps across rows instead of clipping
+  overflowing tags off the right edge, clamping to two rows by default with a
+  "Show more / Collapse" toggle when tags exceed two rows (auto-expanding when
+  an active tag is below the fold), while keeping mobile (`<= 640px`) on
+  single-row horizontal swipe.
+- Switched tag filtering to single-select by default (`togglePortfolioFilterTag`:
+  clicking another tag switches to it, clicking the active tag clears the
+  filter) and added a compact "Multi-select" toggle pill (`default: OFF`) for
+  multi-tag AND filtering. Opening a shared URL with multiple tags
+  (`?tag=A&tag=B`) enables multi-select automatically; turning it off keeps the
+  first active tag.
+- Fixed mobile artwork clipping in `MkPortfolioDetailModal.vue` by fitting the
+  dialog strictly inside `MkModal`'s viewport padding (`dvh` with `vh`
+  fallback), reserving a definite stage height on `<= 820px` so the sidebar
+  cannot squash it, and sizing media inside a `container-type: size` stage
+  viewport (`100cqw / 100cqh` with `object-fit: contain`) while keeping the
+  effect overlay aligned to the media bounds.
+
+Validation (`2026.12.1-neko.blue.1.5`; VPS patch SHA-256
+`1b07f1fd3eec3ac5489e3714cadfcdb6abc7be18f47c3f66bb1054343bdbc66a`): PASS locally
+for `scripts/check-spdx.mjs` (2,620 files), `git diff --check`, forward and
+reverse `git apply --check`, `$style.*` coverage in `portfolio.vue` (101
+classes) and `MkPortfolioDetailModal.vue` (39 classes, zero `useCssModule()`),
+`ja-JP.yml` / `locale.ts` consistency (92 keys), and Node.js v26.15.1 runtime
+assertions for `togglePortfolioFilterTag`. VPS `i18n` / `frontend` build,
+`vue-tsc`, frontend `portfolio.test.ts`, and live PC/mobile browser checks
+passed on the VPS.
+
 ### Add annual New Year first-visit greeting modal with festive effect (`2026.12.1-neko.blue.1.2`)
 
 Files:

@@ -14095,6 +14095,9 @@ export interface Locale extends ILocale {
         "deleteSingleConfirm": string;
         "worksCountLabel": ParameterizedString<"count">;
         "tagsCountLabel": ParameterizedString<"count">;
+        "multiSelectTags": string;
+        "showMoreTags": string;
+        "collapseTags": string;
     };
     "_newYearGreeting": {
         /**

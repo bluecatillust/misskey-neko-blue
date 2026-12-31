@@ -27,31 +27,33 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<i class="ti ti-chevron-left"></i>
 			</button>
 
-			<div :class="$style.mediaWrapper">
-				<video
-					v-if="currentItem.file.type.startsWith('video/')"
-					:key="currentItem.file.id"
-					:src="currentItem.file.url"
-					:poster="currentItem.file.thumbnailUrl ?? undefined"
-					:class="$style.media"
-					controls
-					playsinline
-					preload="metadata"
-				></video>
-				<img
-					v-else
-					:key="currentItem.file.id"
-					:src="resolvedImageUrl"
-					:alt="currentItem.file.comment || currentItem.file.name"
-					:class="$style.media"
-				/>
-				<MkMediaEffectOverlay
-					v-if="mediaEffect != null"
-					:class="$style.effectOverlay"
-					:effect="mediaEffect"
-					mode="modal"
-					:active="!prefer.s.disableShowingAnimatedImages"
-				/>
+			<div :class="$style.stageViewport">
+				<div :class="$style.mediaWrapper">
+					<video
+						v-if="currentItem.file.type.startsWith('video/')"
+						:key="currentItem.file.id"
+						:src="currentItem.file.url"
+						:poster="currentItem.file.thumbnailUrl ?? undefined"
+						:class="$style.media"
+						controls
+						playsinline
+						preload="metadata"
+					></video>
+					<img
+						v-else
+						:key="currentItem.file.id"
+						:src="resolvedImageUrl"
+						:alt="currentItem.file.comment || currentItem.file.name"
+						:class="$style.media"
+					/>
+					<MkMediaEffectOverlay
+						v-if="mediaEffect != null"
+						:class="$style.effectOverlay"
+						:effect="mediaEffect"
+						mode="modal"
+						:active="!prefer.s.disableShowingAnimatedImages"
+					/>
+				</div>
 			</div>
 
 			<button
@@ -459,9 +461,13 @@ onUnmounted(() => {
 <style lang="scss" module>
 .dialog {
 	margin: auto;
+	box-sizing: border-box;
 	display: flex;
-	width: min(1160px, 95vw);
-	height: min(840px, 91vh);
+	width: min(1160px, calc(100vw - 64px));
+	height: min(840px, calc(100vh - 64px));
+	height: min(840px, calc(100dvh - 64px));
+	max-width: 100%;
+	max-height: 100%;
 	background: var(--MI_THEME-panel);
 	border-radius: 16px;
 	border: solid 1px rgba(255, 255, 255, 0.08);
@@ -470,17 +476,25 @@ onUnmounted(() => {
 
 	@media (max-width: 820px) {
 		flex-direction: column;
-		width: 96vw;
-		height: 92vh;
+		width: calc(100vw - 64px);
+		height: calc(100vh - 64px);
+		height: calc(100dvh - 64px);
 		border-radius: 14px;
+	}
+
+	@media (max-width: 500px) {
+		width: calc(100vw - 32px);
+		height: calc(100vh - 32px);
+		height: calc(100dvh - 32px);
 	}
 }
 
 .stage {
 	position: relative;
+	box-sizing: border-box;
 	flex: 1 1 auto;
 	min-width: 0;
-	min-height: 240px;
+	min-height: 0;
 	background: radial-gradient(circle at 50% 45%, #1c1f29 0%, #0b0d12 100%);
 	display: flex;
 	align-items: center;
@@ -489,15 +503,33 @@ onUnmounted(() => {
 	overflow: hidden;
 
 	@media (max-width: 820px) {
+		flex: 0 0 46%;
+		height: 46%;
+		min-height: 220px;
+		max-height: 52%;
+		width: 100%;
 		padding: 10px;
 	}
+}
+
+.stageViewport {
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	container-type: size;
 }
 
 .mediaWrapper {
 	position: relative;
 	max-width: 100%;
 	max-height: 100%;
-	display: flex;
+	min-width: 0;
+	min-height: 0;
+	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	border-radius: 8px;
@@ -507,13 +539,13 @@ onUnmounted(() => {
 
 .media {
 	display: block;
+	width: auto;
+	height: auto;
 	max-width: 100%;
-	max-height: 84vh;
+	max-height: 100%;
+	max-width: 100cqw;
+	max-height: 100cqh;
 	object-fit: contain;
-
-	@media (max-width: 820px) {
-		max-height: 44vh;
-	}
 }
 
 .effectOverlay {
@@ -544,10 +576,29 @@ onUnmounted(() => {
 		background: rgba(255, 255, 255, 0.18);
 		transform: translateY(-50%) scale(1.06);
 	}
+
+	@media (max-width: 820px) {
+		width: 34px;
+		height: 34px;
+		font-size: 1.05em;
+	}
 }
 
-.navPrev { left: 14px; }
-.navNext { right: 14px; }
+.navPrev {
+	left: 14px;
+
+	@media (max-width: 820px) {
+		left: 8px;
+	}
+}
+
+.navNext {
+	right: 14px;
+
+	@media (max-width: 820px) {
+		right: 8px;
+	}
+}
 
 .stageCounter {
 	position: absolute;
@@ -563,6 +614,12 @@ onUnmounted(() => {
 	font-size: 0.78em;
 	letter-spacing: 0.06em;
 	pointer-events: none;
+
+	@media (max-width: 820px) {
+		bottom: 8px;
+		padding: 2px 10px;
+		font-size: 0.74em;
+	}
 }
 
 .mobileCloseBtn {
@@ -598,7 +655,7 @@ onUnmounted(() => {
 		width: 100%;
 		border-left: none;
 		border-top: solid 1px var(--MI_THEME-divider);
-		flex: 1 1 auto;
+		flex: 1 1 0%;
 		min-height: 0;
 	}
 }
