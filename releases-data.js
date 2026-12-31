@@ -9,6 +9,29 @@ window.NEKO_RELEASES_META = {
 
 window.NEKO_RELEASES = [
 	{
+		version: '2026.12.1-neko.blue.1.6',
+		date: '2026-12-31',
+		commit: 'b16f0e36b3dbe0410cb3f51d5d1c2826106d7786',
+		categories: ['improve'],
+		title: 'ポートフォリオ拡大画面でのタグ編集を即時反映＆直近5件タグ候補の重複除外を強化',
+		summary: '作品の拡大画面（詳細モーダル）でタグ追加・削除やピン留め・リアクションを行った際に、モーダルを閉じなくても即座に表示へ反映されるように修正しました。あわせて「直近5件の候補」を全作品から重複なしで確実に最新5件取得するように強化しています。',
+		highlights: [
+			{
+				label: '拡大画面でのタグ追加・削除・ピン留め・リアクションを即時反映',
+				text: '詳細モーダル内でタグを追加・削除した直後にタグ一覧と直近5件候補がそのまま更新されるようになりました。タグ入力欄に文字を入力した状態から Enter を押さずにそのまま「追加」ボタンを押しても保存されます。',
+			},
+			{
+				label: '「直近5件の候補」を全作品から重複なしで確実に取得',
+				text: '同じタグが連続して付いている場合でも、全作品を対象に大文字・小文字を区別せず重複を除外して最新の5件を候補表示するように改善し、後から追加したタグが優先して先頭に並ぶようにしました。',
+			},
+		],
+		techNotes: [
+			'MkPortfolioDetailModal.vue でリアクティブな localItems / localRecentTags を管理し、MkPortfolioTagInput.vue に flushTags() / hasDraft とクライアント側重複除外を追加',
+			'PortfolioService.getRecentTags() を PostgreSQL の DISTINCT ON (lower(t.tag)) + unnest(...) WITH ORDINALITY に変更（DB マイグレーション・翻訳変更なし）',
+			'ルート package.json の表示バージョンは 2026.12.1-neko.blue.1 のまま維持',
+		],
+	},
+	{
 		version: '2026.12.1-neko.blue.1.5',
 		date: '2026-12-31',
 		commit: '8061d730915f6cd6732c4f7ca84a80628e410015',
